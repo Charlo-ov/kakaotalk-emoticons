@@ -321,6 +321,19 @@
   .emo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .emo-grid img { width: 100%; aspect-ratio: 1; object-fit: contain; cursor: pointer; }
   .emo-tip { text-align: center; font-size: 12px; color: #999; padding: 24px 0; }
+  /* 选中表情包后输入栏上方的半透明暗色预览框（动图播放；左上收藏星标，右上关闭） */
+  .emo-preview {
+    position: absolute; left: 50%; bottom: 0; width: 52%; z-index: 3;
+    transform: translateX(-50%); background: rgba(40,40,40,0.7); border-radius: 16px;
+    display: none; justify-content: center; padding: 10px 0; color: #fff;
+  }
+  .emo-preview.active { display: flex; }
+  .emo-preview img { width: 62%; aspect-ratio: 1; object-fit: contain; }
+  .emo-preview .icon { position: absolute; top: 10px; }
+  .emo-preview .icon.faved { color: #fee500; }
+  /* 聊天区表情包消息：无气泡底色，直接显示（动图播放） */
+  .msg-bubble-sticker { width: 140px; flex-shrink: 0; }
+  .msg-bubble-sticker img { width: 100%; display: block; pointer-events: none; }
 
   /* 语音条面板与遮罩（打开时输入栏和消息显示区保持不变，其余区域变暗） */
   .voice-panel-mask {
@@ -1571,6 +1584,13 @@
       </div>
     </div>
 
+    <!-- 选中表情包后的预览框（位置由 updateChatInputBarPosition 贴在输入栏上方） -->
+    <div id="emo-preview" class="emo-preview">
+      <span id="emo-fav-btn" class="icon" data-icon="emo-fav" style="left: 10px;" onclick="toggleEmoFavorite()">☆</span>
+      <img id="emo-preview-img" alt="">
+      <span class="icon" data-icon="emo-preview-close" style="right: 10px;" onclick="closeEmoPreview()">×</span>
+    </div>
+
     <!-- 右下角小脸滑出的表情包拓展面板（Search / Emoticons / Mini / Discover，先做 Emoticons） -->
     <div id="emo-panel" class="emo-panel">
       <div class="sheet-handle"></div>
@@ -1848,6 +1868,7 @@
     if (lastMsg.type === 'image') return '照片';
     if (lastMsg.type === 'video') return '视频';
     if (lastMsg.type === 'voice') return '语音消息';
+    if (lastMsg.type === 'sticker') return '表情包';
     return (lastMsg.text || '').replace(/\s+/g, ' ').trim();
   }
 
@@ -4665,6 +4686,7 @@
     }
 
     bar.style.bottom = bottomOffset + 'px';
+    document.getElementById('emo-preview').style.bottom = (bottomOffset + bar.offsetHeight + 8) + 'px';
     // 拓展面板覆盖于聊天区底部之上，不顶起输入栏与消息区；仅系统键盘弹起或输入栏增高时调整消息底距
     msgArea.style.bottom = (bottomOffset + bar.offsetHeight) + 'px';
 
@@ -4705,8 +4727,8 @@
     syncEmojiPanelState();
 
     const hasText = input.value.length > 0;
-    if (hasText) {
-      // 有内容时：表情包左滑带动输入区域左滑，最右侧出现发送图标
+    if (hasText || selectedEmoSticker) {
+      // 有内容或已选中表情包时：表情包左滑带动输入区域左滑，最右侧出现发送图标
       voiceIcon.style.display = 'none';
       sendIcon.style.display = 'inline-flex';
     } else {
@@ -4928,7 +4950,7 @@
     contextMenuTargetMsg = msg;
     const isVoice = (msg.type === 'voice') && (!msg.recalled);
     const isMedia = (msg.type === 'image' || msg.type === 'video');
-    const isText = !isVoice && !isMedia && !msg.recalled;
+    const isText = !isVoice && !isMedia && msg.type !== 'sticker' && !msg.recalled;
     const withinFiveMin = (Date.now() - msg.time) <= (5 * 60 * 1000);
     const canRecall = (msg.sender === 'me') && (!msg.recalled) && withinFiveMin;
 
@@ -5188,6 +5210,13 @@
 
         bubble.appendChild(playBtn);
         bubble.appendChild(timeSpan);
+      } else if (msg.type === 'sticker') {
+        bubble = document.createElement('div');
+        bubble.className = 'msg-bubble-sticker';
+        const img = document.createElement('img');
+        img.src = msg.url;
+        img.alt = '';
+        bubble.appendChild(img);
       } else if (msg.type === 'image' || msg.type === 'video') {
         bubble = document.createElement('div');
         bubble.className = 'msg-bubble-media';
@@ -5354,18 +5383,23 @@
     if (activeChatroomIndex < 0) return;
     const input = document.getElementById('chat-msg-input');
     const text = input.value.trim();
-    if (!text) return;
+    const sticker = selectedEmoSticker;
+    if (!text && !sticker) return;
 
     const now = Date.now();
     const room = chatroomsList[activeChatroomIndex];
     input.value = '';
+    selectedEmoSticker = null;
     syncChatInputState();
-    appendMessagesToChatroom(room, {
-      id: 'm_' + now + '_' + (++msgIdSeq),
-      sender: 'me',
-      text,
-      time: now
-    });
+    // 选中的表情包先发，输入框文字随后（表情包消息保留 file/meaning 供后续使用）
+    const msgs = [];
+    if (sticker) {
+      msgs.push({ id: 'm_' + now + '_' + (++msgIdSeq), sender: 'me', type: 'sticker', url: sticker.url, file: sticker.file, meaning: sticker.meaning || '', text: '', time: now });
+    }
+    if (text) {
+      msgs.push({ id: 'm_' + now + '_' + (++msgIdSeq), sender: 'me', text, time: now });
+    }
+    appendMessagesToChatroom(room, msgs);
   }
 
   function onChatroomItemClick(index) {
@@ -6676,6 +6710,9 @@
         const content = (msg.text || '').trim() || '（无语音文字内容）';
         return `[${ts}][${who}][语音条 ${dur}] ${content}`;
       }
+      if (msg.type === 'sticker') {
+        return `[${ts}][${who}][表情包]`;
+      }
       if (msg.type === 'image') {
         const desc = (msg.desc || '').trim();
         return desc
@@ -7560,7 +7597,8 @@
   const EMO_REPO_BASE = 'https://raw.githubusercontent.com/Charlo-ov/kakaotalk-emoticons/main/';
   const EMO_TABS = ['Search', 'Emoticons', 'Mini', 'Discover'];
 
-  // 表情包组列表（默认三组；后续新增的组按同样结构加入即可，stickers 每项含 file/visual/meaning/url）
+  // 表情包组列表（默认三组；后续新增的组按同样结构加入即可）
+  // stickers 每项含 file/visual/meaning + url（原图，动图）+ thumb（静态缩略图：组目录/thumb/同名文件）
   const emoticonGroups = [
     makeRepoEmoGroup('hello-kakao-friends', 'Hello Kakao Friends', '48_小熊抱桶啃炸鸡腿.webp'),
     makeRepoEmoGroup('hello-niniz', 'HELLO NINIZ', '05_小熊猫心形眼摇尾.webp'),
@@ -7569,10 +7607,12 @@
   let emoPanelTab = 'Emoticons';
   let activeEmoGroupId = emoticonGroups[0].id;
   let lastEmojiPanelOpen = false;
+  let selectedEmoSticker = null;   // 当前选中、显示在预览框里的表情包
+  let favoriteEmoStickers = [];    // 收藏的表情包（按 url 区分，后续“最近/收藏”页使用）
 
   function makeRepoEmoGroup(dir, name, coverFile) {
     const base = EMO_REPO_BASE + dir + '/';
-    return { id: dir, name, author: 'kakao', base, cover: base + encodeURIComponent(coverFile), stickers: null, loading: false, loadError: false };
+    return { id: dir, name, author: 'kakao', base, cover: base + 'thumb/' + encodeURIComponent(coverFile), stickers: null, loading: false, loadError: false };
   }
 
   // 右下角小脸：打开面板（先收起键盘与加号面板）；面板打开时该图标变为“键盘”，点击则收起面板并唤起键盘
@@ -7593,10 +7633,11 @@
     syncChatInputState();
   }
 
-  // 由 syncChatInputState 调用：同步面板滑入/滑出、小脸/键盘图标，开关时输入栏与消息区同步过渡
+  // 由 syncChatInputState 调用：同步面板滑入/滑出、小脸/键盘图标、预览框，开关时输入栏与消息区同步过渡
   function syncEmojiPanelState() {
     document.getElementById('emo-panel').classList.toggle('active', isEmojiPanelOpen);
     document.getElementById('chat-emoji-icon').textContent = isEmojiPanelOpen ? '键盘' : '☺';
+    syncEmoPreview();
     if (isEmojiPanelOpen === lastEmojiPanelOpen) return;
     lastEmojiPanelOpen = isEmojiPanelOpen;
     if (isChatInputFocused) return;
@@ -7605,6 +7646,46 @@
       el.classList.add('emo-anim');
       setTimeout(() => el.classList.remove('emo-anim'), 300);
     });
+  }
+
+  // 预览框：面板收起即取消选中；选中时播放原图动图，星标显示收藏状态
+  function syncEmoPreview() {
+    if (!isEmojiPanelOpen) selectedEmoSticker = null;
+    const sticker = selectedEmoSticker;
+    const img = document.getElementById('emo-preview-img');
+    document.getElementById('emo-preview').classList.toggle('active', !!sticker);
+    if (!sticker) {
+      img.removeAttribute('src');
+      return;
+    }
+    if (img.src !== sticker.url) img.src = sticker.url;
+    const isFav = favoriteEmoStickers.some(s => s.url === sticker.url);
+    const favBtn = document.getElementById('emo-fav-btn');
+    favBtn.textContent = isFav ? '★' : '☆';
+    favBtn.classList.toggle('faved', isFav);
+  }
+
+  function selectEmoSticker(index) {
+    const group = emoticonGroups.find(g => g.id === activeEmoGroupId);
+    if (!group || !group.stickers || !group.stickers[index]) return;
+    selectedEmoSticker = group.stickers[index];
+    syncChatInputState();
+  }
+
+  function closeEmoPreview() {
+    selectedEmoSticker = null;
+    syncChatInputState();
+  }
+
+  function toggleEmoFavorite() {
+    if (!selectedEmoSticker) return;
+    const idx = favoriteEmoStickers.findIndex(s => s.url === selectedEmoSticker.url);
+    if (idx >= 0) {
+      favoriteEmoStickers.splice(idx, 1);
+    } else {
+      favoriteEmoStickers.push(selectedEmoSticker);
+    }
+    syncEmoPreview();
   }
 
   function switchEmoTab(tab) {
@@ -7627,7 +7708,11 @@
       const res = await fetch(group.base + 'stickers_meta.json');
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const list = await res.json();
-      group.stickers = list.map(s => ({ ...s, url: group.base + encodeURIComponent(s.file) }));
+      group.stickers = list.map(s => ({
+        ...s,
+        url: group.base + encodeURIComponent(s.file),
+        thumb: group.base + 'thumb/' + encodeURIComponent(s.file)
+      }));
     } catch (err) {
       group.loadError = true;
     }
@@ -7667,7 +7752,8 @@
     const content = document.createElement('div');
     if (group.stickers) {
       content.className = 'emo-grid';
-      content.innerHTML = group.stickers.map(s => `<img src="${s.url}" loading="lazy" alt="">`).join('');
+      // 缩略图只显示静态图，点击后在预览框里播放动图
+      content.innerHTML = group.stickers.map((s, i) => `<img src="${s.thumb}" loading="lazy" alt="" onclick="selectEmoSticker(${i})">`).join('');
     } else if (group.loadError) {
       content.className = 'emo-tip';
       content.textContent = '加载失败，点击重试';
