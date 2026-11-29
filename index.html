@@ -320,10 +320,8 @@
   .emo-title span { font-size: 12px; font-weight: normal; color: #888; margin-left: 4px; }
   .emo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .emo-grid img { width: 100%; aspect-ratio: 1; object-fit: contain; cursor: pointer; }
-  /* 最近/收藏页：分区标题右侧“更多”，缩略图一行五个 */
-  .emo-sec-title { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: bold; padding: 12px 4px 8px; }
-  .emo-sec-title span { font-size: 12px; font-weight: normal; color: #888; cursor: pointer; }
-  .emo-grid.five { grid-template-columns: repeat(5, 1fr); }
+  /* 最近/收藏页：超过 5 个时第 6 格为“更多 ⌄” */
+  .emo-more { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; color: #333; cursor: pointer; }
   .emo-tip { text-align: center; font-size: 12px; color: #999; padding: 24px 0; }
   /* 选中表情包后输入栏上方的半透明暗色预览框（动图播放；左上收藏星标，右上关闭） */
   .emo-preview {
@@ -7776,7 +7774,7 @@
 
     if (activeEmoGroupId === 'recent') {
       body.innerHTML =
-        emoSectionHtml('最近使用的表情', 'recent', emoRecentExpanded, '最近发送的表情会显示在这里') +
+        emoSectionHtml('最近的表情符号', 'recent', emoRecentExpanded, '最近发送的表情会显示在这里') +
         emoSectionHtml('收藏夹', 'fav', emoFavExpanded, '点击预览框左上角星标即可收藏');
       return;
     }
@@ -7811,13 +7809,14 @@
     return list.map((s, i) => `<img src="${s.thumb}" loading="lazy" alt="" onclick="selectEmoSticker('${listKey}', ${i})">`).join('');
   }
 
-  // 最近/收藏分区：未展开只显示前 5 个，超过 5 个时标题右侧出现“更多”
+  // 最近/收藏分区：一行四个；未展开只显示前 5 个，超过 5 个时第 6 格为“更多”，点击全部展开（无收起）
   function emoSectionHtml(title, listKey, expanded, emptyTip) {
     const list = getEmoList(listKey);
     const showMore = !expanded && list.length > EMO_COLLAPSED_COUNT;
-    const shown = expanded ? list : list.slice(0, EMO_COLLAPSED_COUNT);
-    return `<div class="emo-sec-title">${title}${showMore ? `<span onclick="expandEmoSection('${listKey}')">更多 ›</span>` : ''}</div>` +
-      (list.length ? `<div class="emo-grid five">${emoThumbsHtml(shown, listKey)}</div>` : `<div class="emo-tip">${emptyTip}</div>`);
+    const shown = showMore ? list.slice(0, EMO_COLLAPSED_COUNT) : list;
+    const moreCell = showMore ? `<div class="emo-more" onclick="expandEmoSection('${listKey}')">更多<span>∨</span></div>` : '';
+    return `<div class="emo-title">${title}</div>` +
+      (list.length ? `<div class="emo-grid">${emoThumbsHtml(shown, listKey)}${moreCell}</div>` : `<div class="emo-tip">${emptyTip}</div>`);
   }
 
   // ===== 临时测试用：预设好友与聊天室（仅用于搭建与测试，后续可整体删除） =====
