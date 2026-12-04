@@ -320,6 +320,8 @@
   .emo-title span { font-size: 12px; font-weight: normal; color: #888; margin-left: 4px; }
   .emo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .emo-grid img { width: 100%; aspect-ratio: 1; object-fit: contain; cursor: pointer; }
+  /* 最近/收藏页：超过 5 个时第 6 格为“更多 ⌄” */
+  .emo-more { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; color: #333; cursor: pointer; }
   .emo-tip { text-align: center; font-size: 12px; color: #999; padding: 24px 0; }
   /* 选中表情包后输入栏上方的半透明暗色预览框（动图播放；左上收藏星标，右上关闭） */
   .emo-preview {
@@ -5400,6 +5402,7 @@
       msgs.push({ id: 'm_' + now + '_' + (++msgIdSeq), sender: 'me', text, time: now });
     }
     appendMessagesToChatroom(room, msgs);
+    if (sticker) addRecentEmoSticker(sticker);
   }
 
   function onChatroomItemClick(index) {
@@ -7608,7 +7611,12 @@
   let activeEmoGroupId = emoticonGroups[0].id;
   let lastEmojiPanelOpen = false;
   let selectedEmoSticker = null;   // 当前选中、显示在预览框里的表情包
-  let favoriteEmoStickers = [];    // 收藏的表情包（按 url 区分，后续“最近/收藏”页使用）
+  let favoriteEmoStickers = [];    // 收藏夹（按 url 区分，新收藏的排最前，无上限）
+  let recentEmoStickers = [];      // 最近发送的表情（新发/重发的移到最前，最多 20 个）
+  let emoRecentExpanded = false;   // 最近/收藏页“更多”展开状态（离开该页自动收起）
+  let emoFavExpanded = false;
+  const EMO_RECENT_MAX = 20;
+  const EMO_COLLAPSED_COUNT = 5;
 
   function makeRepoEmoGroup(dir, name, coverFile) {
     const base = EMO_REPO_BASE + dir + '/';
@@ -7629,6 +7637,7 @@
     isChatAlbumAllOpen = false;
     chatAlbumSelectedIds = [];
     isEmojiPanelOpen = true;
+    emoRecentExpanded = emoFavExpanded = false;
     renderEmoPanel();
     syncChatInputState();
   }
@@ -7665,11 +7674,31 @@
     favBtn.classList.toggle('faved', isFav);
   }
 
-  function selectEmoSticker(index) {
-    const group = emoticonGroups.find(g => g.id === activeEmoGroupId);
-    if (!group || !group.stickers || !group.stickers[index]) return;
-    selectedEmoSticker = group.stickers[index];
+  // listKey：'recent' 最近 / 'fav' 收藏夹 / 其余为表情包组 id
+  function getEmoList(listKey) {
+    if (listKey === 'recent') return recentEmoStickers;
+    if (listKey === 'fav') return favoriteEmoStickers;
+    const group = emoticonGroups.find(g => g.id === listKey);
+    return (group && group.stickers) || [];
+  }
+
+  function selectEmoSticker(listKey, index) {
+    const sticker = getEmoList(listKey)[index];
+    if (!sticker) return;
+    selectedEmoSticker = sticker;
     syncChatInputState();
+  }
+
+  // 发送表情后记入最近：已存在则移到最前，超出 20 个截掉末尾
+  function addRecentEmoSticker(sticker) {
+    recentEmoStickers = [sticker, ...recentEmoStickers.filter(s => s.url !== sticker.url)].slice(0, EMO_RECENT_MAX);
+    if (activeEmoGroupId === 'recent') renderEmoPanel();
+  }
+
+  function expandEmoSection(key) {
+    if (key === 'recent') emoRecentExpanded = true;
+    else emoFavExpanded = true;
+    renderEmoPanel();
   }
 
   function closeEmoPreview() {
@@ -7683,17 +7712,20 @@
     if (idx >= 0) {
       favoriteEmoStickers.splice(idx, 1);
     } else {
-      favoriteEmoStickers.push(selectedEmoSticker);
+      favoriteEmoStickers.unshift(selectedEmoSticker);
     }
     syncEmoPreview();
+    if (activeEmoGroupId === 'recent') renderEmoPanel();
   }
 
   function switchEmoTab(tab) {
     emoPanelTab = tab;
+    emoRecentExpanded = emoFavExpanded = false;
     renderEmoPanel();
   }
 
   function selectEmoGroup(groupId) {
+    if (groupId !== 'recent') emoRecentExpanded = emoFavExpanded = false;
     activeEmoGroupId = groupId;
     renderEmoPanel();
     document.getElementById('emo-body').scrollTop = 0;
@@ -7731,14 +7763,21 @@
     bar.style.display = emoPanelTab === 'Emoticons' ? 'flex' : 'none';
     if (emoPanelTab !== 'Emoticons') return; // Search / Mini / Discover 暂未搭建
 
-    // 顶部组栏：最近/收藏、ALL、添加、表情设置先占位不做
+    // 顶部组栏：ALL、添加、表情设置先占位不做
     const btn = (cls, onclick, inner) => `<div class="emo-group-btn ${cls}" onclick="${onclick}">${inner}</div>`;
     bar.innerHTML =
-      btn('', '', '<span class="icon">最近</span>') +
+      btn(activeEmoGroupId === 'recent' ? 'active' : '', `selectEmoGroup('recent')`, '<span class="icon">最近</span>') +
       btn('', '', '<span class="icon">ALL</span>') +
       emoticonGroups.map(g => btn(g.id === activeEmoGroupId ? 'active' : '', `selectEmoGroup('${g.id}')`, `<img src="${g.cover}" alt="">`)).join('') +
       btn('', '', '<span class="icon">+</span>') +
       btn('', '', '<span class="icon">设置</span>');
+
+    if (activeEmoGroupId === 'recent') {
+      body.innerHTML =
+        emoSectionHtml('最近的表情符号', 'recent', emoRecentExpanded, '最近发送的表情会显示在这里') +
+        emoSectionHtml('收藏夹', 'fav', emoFavExpanded, '点击预览框左上角星标即可收藏');
+      return;
+    }
 
     const group = emoticonGroups.find(g => g.id === activeEmoGroupId);
     const title = document.createElement('div');
@@ -7752,8 +7791,7 @@
     const content = document.createElement('div');
     if (group.stickers) {
       content.className = 'emo-grid';
-      // 缩略图只显示静态图，点击后在预览框里播放动图
-      content.innerHTML = group.stickers.map((s, i) => `<img src="${s.thumb}" loading="lazy" alt="" onclick="selectEmoSticker(${i})">`).join('');
+      content.innerHTML = emoThumbsHtml(group.stickers, group.id);
     } else if (group.loadError) {
       content.className = 'emo-tip';
       content.textContent = '加载失败，点击重试';
@@ -7764,6 +7802,21 @@
       loadEmoGroupStickers(group.id);
     }
     body.appendChild(content);
+  }
+
+  // 缩略图只显示静态图，点击后在预览框里播放动图
+  function emoThumbsHtml(list, listKey) {
+    return list.map((s, i) => `<img src="${s.thumb}" loading="lazy" alt="" onclick="selectEmoSticker('${listKey}', ${i})">`).join('');
+  }
+
+  // 最近/收藏分区：一行四个；未展开只显示前 5 个，超过 5 个时第 6 格为“更多”，点击全部展开（无收起）
+  function emoSectionHtml(title, listKey, expanded, emptyTip) {
+    const list = getEmoList(listKey);
+    const showMore = !expanded && list.length > EMO_COLLAPSED_COUNT;
+    const shown = showMore ? list.slice(0, EMO_COLLAPSED_COUNT) : list;
+    const moreCell = showMore ? `<div class="emo-more" onclick="expandEmoSection('${listKey}')">更多<span>∨</span></div>` : '';
+    return `<div class="emo-title">${title}</div>` +
+      (list.length ? `<div class="emo-grid">${emoThumbsHtml(shown, listKey)}${moreCell}</div>` : `<div class="emo-tip">${emptyTip}</div>`);
   }
 
   // ===== 临时测试用：预设好友与聊天室（仅用于搭建与测试，后续可整体删除） =====
