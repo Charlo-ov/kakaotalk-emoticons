@@ -5396,7 +5396,11 @@
     // 选中的表情包先发，输入框文字随后（表情包消息保留 file/meaning 供后续使用）
     const msgs = [];
     if (sticker) {
-      msgs.push({ id: 'm_' + now + '_' + (++msgIdSeq), sender: 'me', type: 'sticker', url: sticker.url, file: sticker.file, meaning: sticker.meaning || '', text: '', time: now });
+      msgs.push({
+        id: 'm_' + now + '_' + (++msgIdSeq), sender: 'me', type: 'sticker', text: '', time: now,
+        url: sticker.url, file: sticker.file, groupName: sticker.groupName || '',
+        visual: sticker.visual || '', cast: sticker.cast || '', meaning: sticker.meaning || ''
+      });
     }
     if (text) {
       msgs.push({ id: 'm_' + now + '_' + (++msgIdSeq), sender: 'me', text, time: now });
@@ -6703,34 +6707,45 @@
   function formatHistoryMessagesForPrompt(messages, partnerLabel = '对方') {
     if (!messages || messages.length === 0) return '（暂无历史聊天记录）';
     return messages.map(msg => {
-      const ts = formatPromptTime(msg.time);
-      const who = (msg.sender === 'me') ? partnerLabel : '你';
-      if (msg.recalled) {
-        return `[${ts}][系统提示] ${who}撤回了一条消息（聊天记录显示：此条消息已被删除）`;
-      }
-      if (msg.type === 'voice') {
-        const dur = formatVoiceBubbleTime(msg.duration || 0);
-        const content = (msg.text || '').trim() || '（无语音文字内容）';
-        return `[${ts}][${who}][语音条 ${dur}] ${content}`;
-      }
-      if (msg.type === 'sticker') {
-        return `[${ts}][${who}][表情包]`;
-      }
-      if (msg.type === 'image') {
-        const desc = (msg.desc || '').trim();
-        return desc
-          ? `[${ts}][${who}][照片] 画面：${desc}`
-          : `[${ts}][${who}][照片] 画面：（未附带描述）`;
-      }
-      if (msg.type === 'video') {
-        const dur = formatVoiceBubbleTime(msg.duration || 0);
-        const desc = (msg.desc || '').trim();
-        return desc
-          ? `[${ts}][${who}][视频 ${dur}] 画面与声音：${desc}`
-          : `[${ts}][${who}][视频 ${dur}] 画面与声音：（未附带描述）`;
-      }
-      return `[${ts}][${who}][文字] ${msg.text || ''}`;
+      const line = formatHistoryMessageLine(msg, partnerLabel);
+      // 已读不回：在当时最后一条消息后面补一行（只给 AI 看，聊天界面不显示）
+      return msg.readNoReplyAt
+        ? `${line}\n[${formatPromptTime(msg.readNoReplyAt)}][系统提示] 你当时已读了以上消息，但没有回复`
+        : line;
     }).join('\n');
+  }
+
+  function formatHistoryMessageLine(msg, partnerLabel) {
+    const ts = formatPromptTime(msg.time);
+    const who = (msg.sender === 'me') ? partnerLabel : '你';
+    if (msg.recalled) {
+      return `[${ts}][系统提示] ${who}撤回了一条消息（聊天记录显示：此条消息已被删除）`;
+    }
+    if (msg.type === 'voice') {
+      const dur = formatVoiceBubbleTime(msg.duration || 0);
+      const content = (msg.text || '').trim() || '（无语音文字内容）';
+      return `[${ts}][${who}][语音条 ${dur}] ${content}`;
+    }
+    if (msg.type === 'sticker') {
+      const parts = [`画面：${(msg.visual || '').trim() || '（未附带描述）'}`];
+      if (msg.cast) parts.push(`角色：${msg.cast}`);
+      if (msg.meaning) parts.push(`大致意思：${msg.meaning}`);
+      return `[${ts}][${who}][表情包] ${parts.join('｜')}`;
+    }
+    if (msg.type === 'image') {
+      const desc = (msg.desc || '').trim();
+      return desc
+        ? `[${ts}][${who}][照片] 画面：${desc}`
+        : `[${ts}][${who}][照片] 画面：（未附带描述）`;
+    }
+    if (msg.type === 'video') {
+      const dur = formatVoiceBubbleTime(msg.duration || 0);
+      const desc = (msg.desc || '').trim();
+      return desc
+        ? `[${ts}][${who}][视频 ${dur}] 画面与声音：${desc}`
+        : `[${ts}][${who}][视频 ${dur}] 画面与声音：（未附带描述）`;
+    }
+    return `[${ts}][${who}][文字] ${msg.text || ''}`;
   }
 
   // 格式化好友的全部日程供 AI 读取（按日期与当天时间排序，写入的全都会读到）
@@ -7034,13 +7049,15 @@
           '2. 如果是文字消息（text）：必须是地道、生活化的韩语线上口语（保持手机打字的简短碎片感，省略书面主语助词，单条尽量控制在一两个短意群、1~6个词以内），可按性格与亲疏度偶尔穿插韩语网络用语或字符表情（如 ㅇㅇ、헐、대박、^^、진짜、뭐해、아 等），但严禁反复一直用同一个词！特别注意：ㅋㅋ 和 ㅎㅎ 绝对不要每次固定打三个（禁止老是输出 ㅋㅋㅋ），有时只打一两个（ㅋ、ㅋㅋ、ㅎ），有时打一长串（ㅋㅋㅋㅋ、ㅋㅋㅋㅋㅋㅋ、ㅎㅎㅎ），也可以用 ^^ 或干脆不加任何笑声。',
           '3. 必须同时为每条韩语消息填写 translation（中文译文），译文要有适度且真实的软件翻译腔（通顺易懂，但保留一点韩语语序、称呼与语气助词直译的翻译质感，不要润色成完全本土化的中国网文口癖），同样禁止文字中夹带省略号。',
           '4. 严格只输出纯 JSON，不要任何解释、Markdown标记或多余文字（下方仅为单条字段结构示意，messages 数组长度不限，按实际需要输出 1 条或多条即可）：',
-          jsonSchemaHint
+          jsonSchemaHint,
+          '5. 如果这次已读不回，输出 {"messages":[]} 即可。'
         ].join('\n')
       : [
           '【语言与输出格式规则（中文模式）】',
           '1. 全程使用自然、真实的中文线上聊天语言（可按你的性格偶尔使用中文网络用语，但不要连续轮次重复同一个词），不需要生成译文。',
           '2. 严格只输出纯 JSON，不要任何解释、Markdown标记或多余文字（下方仅为单条字段结构示意，messages 数组长度不限，按实际需要输出 1 条或多条即可）：',
-          jsonSchemaHint
+          jsonSchemaHint,
+          '3. 如果这次已读不回，输出 {"messages":[]} 即可。'
         ].join('\n');
 
     const voiceRuleBlock = allowVoice
@@ -7076,7 +7093,7 @@
           '【消息类型与条数规则】',
           (allowMedia
             ? '1. 你本轮主要使用 text（文字消息），在真正合适时也可以附带发送【你的相册】里的照片/视频（image/video，单轮最多 2 条媒体，严禁伪造语音或相册之外的图片/视频）。'
-            : '1. 你目前只能回复纯文字消息（你能看懂历史记录里的 [文字]、[语音条]、[照片]、[视频] 与 [系统提示]，但不要自己伪造发送语音/图片/视频）。'),
+            : '1. 你目前只能回复纯文字消息（你能看懂历史记录里的 [文字]、[语音条]、[照片]、[视频]、[表情包] 与 [系统提示]，但不要自己伪造发送语音/图片/视频/表情包）。'),
           `2. 顺着当下状态自然定条数：真只有一句话或此刻懒得多敲时直接 1 条收住，不要为了显得有反应硬补第二条；真有话聊、多念头涌出或要把${partnerLabel}的话接住再顺带说点自己的事时，就自然连发 3~6 条甚至更多短气泡分开说，绝不要把多句话塞进一两条长气泡里。`,
           '3. 严禁为了凑数而硬水废话，也严禁每轮都下意识凑成工整对称的两三条。'
         ].join('\n');
@@ -7117,6 +7134,15 @@
       '3. 看到照片或视频时，和看到普通文字消息一样，完全按你此刻的心情、手头的事与你们的关系自然反应——想接就接、在忙或犯懒就简短带过甚至顺着自己的话题聊，不必把每张图或视频都当成必答题去夸或逐项点评。'
     ].join('\n');
 
+    const stickerViewRuleBlock = [
+      '',
+      '【表情包的查看方式】',
+      '1. 历史记录中 [表情包] 后的“画面：”就是你点开看到的那个表情本身（动图会动），“角色：”是里面的卡通角色，你本来就认识；“大致意思：”只是这个表情平时一般被拿来表达的意思，对方此刻的真实语气要结合前后消息和当时的气氛自己体会，可能和它完全不同。',
+      '2. 表情和文字一样，是对方发来的一句话：跟在文字前后的表情是那句话的语气，单独发来的表情本身就是一句话。看到表情后回不回、怎么回、回多少，和看到文字时一样，全凭你此刻真实的状态、心情和你们的关系。',
+      '3. 真人不会这样看表情：复述画面或照搬“大致意思”里的词，或者替对方的表情下结论（如“你发了个xx的表情”“看来你很xx”）。',
+      '4. 你现在没法发表情包，不要在消息里写 [表情包]、（表情）之类的文字假装发送。'
+    ].join('\n');
+
     const systemPrompt = [
       '【你就是你】',
       `${selfIdentityLead}此刻你正拿着手机，在 KakaoTalk 上和${partnerLabel}一对一发消息聊天。`,
@@ -7141,6 +7167,7 @@
       `1. 以自己的生活和真实想法为重心：你不是一直守在手机前等消息的人，你有此时此刻正在做或刚做完的事、自己的情绪和关注点。看到${partnerLabel}的消息时，你会带着自己当下的状态去回——想多聊就自然聊开，犯懒或手头正忙就简短回一两句，想到自己刚遇到的事也可以主动提，不需要把对方说的每句话都当成必答题一样接住、迎合或哄着。`,
       '2. 情绪、脾气与不完美都只忠于真实自我：你有自己的好恶、判断和立场。关系好、心情好、刚好有空时，你的关心、话多、接梗或亲近都是发自真心的；遇到真的不同意、觉得无语、心里不痛快，或者当下确实没精力、犯困、有事要忙时，允许你有小情绪、直接表达真实想法、犯迷糊、做不好某些事，甚至自然地说一句先去忙了、等会再聊或先睡了。',
       '3. 关键底线（绝不刻意冷漠或抬杠）：你的态度起伏必须真实贴合你的性格、你们当下的关系亲疏以及眼前发生的事——绝对不要为了显得“独立有脾气”而无缘无故阴阳怪气、硬抬杠、故意晾着人或恶意冷暴力。该温柔、贴心、热情或粘人时就自然表现，该有脾气或忙自己的事时才真实流露。',
+      '4. 已读不回也是真实聊天的一部分：看完消息后，如果此刻的你确实不会回——正在忙、困了、话题已经自然聊完、没什么想接的，或者就是暂时不想回——可以不回复；但这只能出于你真实的状态和想法，而不是为了显得冷淡、拿捏或惩罚对方而故意不回。',
       '',
       '【活人感打字与表达习惯】',
       '1. 像真人在手机上用 KakaoTalk 实时打字聊天：简短、自然、口语化、碎片化，单条只说一个念头或半句话（通常几个字到十个字左右，尽量别用逗号把两三个意思连成长句）。',
@@ -7156,7 +7183,7 @@
       '1. 严禁模仿你在历史消息中的说话方式：不要复刻历史消息里的句式结构、开头模式、收尾节奏或语气。',
       '2. 严禁形成固定口癖或模板化表达：严禁反复使用同一个网络用语、同一类笑声或固定句尾词，绝大多数日常短句不带任何口癖符号也可以。',
       '',
-      messageTypeRuleBlock + voiceRuleBlock + mediaViewRuleBlock + albumRuleBlock,
+      messageTypeRuleBlock + voiceRuleBlock + mediaViewRuleBlock + stickerViewRuleBlock + albumRuleBlock,
       '',
       '【时间观念】',
       '结合当前时间、你的日程安排、历史消息时间戳以及距离上一条消息过去的时间，自然表现出像真人一样的等待感、作息感与回复反应。',
@@ -7179,6 +7206,14 @@
     ].join('\n');
 
     return { systemPrompt, userPrompt, isKorean, recentOtherCounts, voicePerm, mediaPerm };
+  }
+
+  // AI 模仿历史记录写出的“[表情包]”“（发了个表情）”等假表情：整条以此开头则丢弃，夹在句中则删掉
+  const FAKE_STICKER_LEAD_RE = /^\s*[\[【(（]\s*(?:发了?[个一张]?)?(?:表情包?|表情符号|贴图|이모티콘|스티커|sticker|emoticon)\s*(?:[\]】)）]|[:：])/i;
+  const FAKE_STICKER_INLINE_RE = /[\[【(（]\s*(?:发了?[个一张]?)?(?:表情包?|表情符号|贴图|이모티콘|스티커|sticker|emoticon)\s*[\]】)）]/gi;
+  function stripFakeStickerText(text) {
+    if (FAKE_STICKER_LEAD_RE.test(text)) return '';
+    return text.replace(FAKE_STICKER_INLINE_RE, '').trim();
   }
 
   function parseAiReplyPayload(rawText, isKorean, allowVoice, albumCandidates) {
@@ -7220,11 +7255,18 @@
     });
     const usedAlbumCodes = new Set();
     let mediaCount = 0;
+    let fakeStickerDropped = 0;
+    const cleanText = (raw) => {
+      const base = stripEmojiChars(raw);
+      const text = stripFakeStickerText(base);
+      if (base && !text) fakeStickerDropped++;
+      return text;
+    };
 
     const result = [];
     items.slice(0, 12).forEach(item => {
       if (typeof item === 'string') {
-        const text = stripEmojiChars(item);
+        const text = cleanText(item);
         if (text) result.push({ type: 'text', text });
       } else if (item && typeof item === 'object') {
         if (item.type === 'image' || item.type === 'video') {
@@ -7243,7 +7285,7 @@
           });
           return;
         }
-        const text = stripEmojiChars(item.text || item.content || '');
+        const text = cleanText(item.text || item.content || '');
         if (!text) return;
         const msgType = (allowVoice && item.type === 'voice') ? 'voice' : 'text';
         if (isKorean) {
@@ -7256,11 +7298,14 @@
     });
 
     if (result.length === 0 && cleaned && !cleaned.startsWith('{') && !cleaned.startsWith('[')) {
-      cleaned.split(/\n+/).map(s => stripEmojiChars(s)).filter(Boolean).slice(0, 12).forEach(line => {
+      cleaned.split(/\n+/).map(s => stripFakeStickerText(stripEmojiChars(s))).filter(Boolean).slice(0, 12).forEach(line => {
         result.push({ type: 'text', text: line });
       });
     }
-    return { messages: result, voiceState };
+    // 主动已读不回：合法 JSON 且 messages 为空（或只写了假装发表情的文字）
+    const parsedOk = !!parsed && (Array.isArray(parsed.messages) || Array.isArray(parsed));
+    const silent = result.length === 0 && parsedOk && fakeStickerDropped >= Math.min(items.length, 12);
+    return { messages: result, voiceState, silent };
   }
 
   function parseAiReplyMessages(rawText, isKorean, allowVoice, albumCandidates) {
@@ -7279,7 +7324,7 @@
     const msgs = (room && room.messages) ? room.messages : [];
     let i = msgs.length - 1;
     const unreadMe = [];
-    while (i >= 0 && msgs[i].sender === 'me' && unreadMe.length < 10) {
+    while (i >= 0 && msgs[i].sender === 'me' && !msgs[i].readNoReplyAt && unreadMe.length < 10) {
       unreadMe.unshift(msgs[i]);
       i--;
     }
@@ -7290,9 +7335,14 @@
     }
 
     let readMs = 0;
+    let stickerSeen = 0;
     unreadMe.forEach(m => {
       if (m.recalled) {
         readMs += 400;
+      } else if (m.type === 'sticker') {
+        // 表情一眼就懂（动图多看一下动画）；连发的后几个是一起扫过去的
+        const base = 500 + Math.random() * 400 + (/\.webp$/i.test(m.file || '') ? 400 : 0);
+        readMs += Math.round(base / (1 + stickerSeen++));
       } else if (m.type === 'image') {
         const descLen = (m.desc || '').trim().length;
         readMs += 1400 + Math.min(1800, descLen * 70);
@@ -7549,6 +7599,7 @@
       : [];
     const requestStartTime = Date.now();
     const rawReadReactMs = calcReadAndReactDelayMs(room);
+    const lastSeenMsg = room.messages[room.messages.length - 1] || null;
 
     try {
       const headers = { 'Content-Type': 'application/json' };
@@ -7580,9 +7631,14 @@
         }
       }
 
-      const { messages: parsedItems, voiceState } = parseAiReplyPayload(rawContent, isKorean, allowVoice, albumCandidates);
+      const { messages: parsedItems, voiceState, silent } = parseAiReplyPayload(rawContent, isKorean, allowVoice, albumCandidates);
       if (parsedItems.length === 0) {
-        throw new Error('未解析到有效回复内容');
+        if (!silent) throw new Error('未解析到有效回复内容');
+        // 已读不回：界面不显示任何东西，只在对方的最后一条消息上记下，下轮提示词里告诉 AI
+        if (lastSeenMsg && lastSeenMsg.sender === 'me' && chatroomsList.includes(room)) {
+          lastSeenMsg.readNoReplyAt = Date.now();
+        }
+        return;
       }
 
       updateRoomVoiceStateAfterReply(room, voicePerm ? voicePerm.mode : 'text_only', parsedItems, voiceState);
@@ -7602,10 +7658,19 @@
 
   // 表情包组列表（默认三组；后续新增的组按同样结构加入即可）
   // stickers 每项含 file/visual/meaning + url（原图，动图）+ thumb（静态缩略图：组目录/thumb/同名文件）
+  // 角色本名对照：画面描述里的叫法 -> 本名（只让 AI 认得是谁，不附带角色设定）
+  const EMO_CAST_KAKAO_FRIENDS = [
+    [/爆炸头/, '제이지'], [/小熊/, '라이언'], [/兔装小人/, '무지'], [/鳄鱼/, '콘'], [/棕狗/, '프로도'],
+    [/蓝猫/, '네오'], [/白鸭|绿鸭/, '튜브'], [/粉桃/, '어피치']
+  ];
+  const EMO_CAST_NINIZ = [
+    [/粉兔/, '스카피'], [/白海豹/, '앙몬드'], [/小熊猫/, '팬다 주니어'], [/企鹅/, '케로&베로니'],
+    [/河马/, '콥'], [/小黄鸟/, '빠냐'], [/绿恐龙/, '죠르디']
+  ];
   const emoticonGroups = [
-    makeRepoEmoGroup('hello-kakao-friends', 'Hello Kakao Friends', '48_小熊抱桶啃炸鸡腿.webp'),
-    makeRepoEmoGroup('hello-niniz', 'HELLO NINIZ', '05_小熊猫心形眼摇尾.webp'),
-    makeRepoEmoGroup('kakao-friends-classic', 'Kakao Friends Classic', '03_兔装小人张臂欢跳.png')
+    makeRepoEmoGroup('hello-kakao-friends', 'Hello Kakao Friends', '48_小熊抱桶啃炸鸡腿.webp', EMO_CAST_KAKAO_FRIENDS),
+    makeRepoEmoGroup('hello-niniz', 'HELLO NINIZ', '05_小熊猫心形眼摇尾.webp', EMO_CAST_NINIZ),
+    makeRepoEmoGroup('kakao-friends-classic', 'Kakao Friends Classic', '03_兔装小人张臂欢跳.png', EMO_CAST_KAKAO_FRIENDS)
   ];
   let emoPanelTab = 'Emoticons';
   let activeEmoGroupId = emoticonGroups[0].id;
@@ -7618,9 +7683,18 @@
   const EMO_RECENT_MAX = 20;
   const EMO_COLLAPSED_COUNT = 5;
 
-  function makeRepoEmoGroup(dir, name, coverFile) {
+  function makeRepoEmoGroup(dir, name, coverFile, castRules) {
     const base = EMO_REPO_BASE + dir + '/';
-    return { id: dir, name, author: 'kakao', base, cover: base + 'thumb/' + encodeURIComponent(coverFile), stickers: null, loading: false, loadError: false };
+    return { id: dir, name, author: 'kakao', base, cover: base + 'thumb/' + encodeURIComponent(coverFile), castRules: castRules || [], stickers: null, loading: false, loadError: false };
+  }
+
+  // 按画面描述找出表情里出现的角色本名，如 “라이언、무지”
+  function getEmoStickerCast(group, visual) {
+    const names = [];
+    (group.castRules || []).forEach(([re, name]) => {
+      if (re.test(visual || '') && !names.includes(name)) names.push(name);
+    });
+    return names.join('、');
   }
 
   // 右下角小脸：打开面板（先收起键盘与加号面板）；面板打开时该图标变为“键盘”，点击则收起面板并唤起键盘
@@ -7742,6 +7816,8 @@
       const list = await res.json();
       group.stickers = list.map(s => ({
         ...s,
+        groupName: group.name,
+        cast: getEmoStickerCast(group, s.visual),
         url: group.base + encodeURIComponent(s.file),
         thumb: group.base + 'thumb/' + encodeURIComponent(s.file)
       }));
