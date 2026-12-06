@@ -332,6 +332,7 @@
   }
   .emo-preview.active { display: flex; }
   .emo-preview img { width: 62%; aspect-ratio: 1; object-fit: contain; }
+  .emo-preview img.emo-broken, .emo-preview img.emo-retrying { background: none; } /* 预览框加载失败：只留空的暗色框 */
   .emo-preview .icon { position: absolute; top: 10px; }
   .emo-preview .icon.faved { color: #fee500; }
   /* 聊天区表情包消息：无气泡底色，直接显示（动图播放） */
