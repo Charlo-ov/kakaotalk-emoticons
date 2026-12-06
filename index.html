@@ -323,6 +323,7 @@
   /* 最近/收藏页：超过 5 个时第 6 格为“更多 ⌄” */
   .emo-more { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; color: #333; cursor: pointer; }
   .emo-tip { text-align: center; font-size: 12px; color: #999; padding: 24px 0; }
+  img.emo-broken { background: #ececec; border-radius: 12px; aspect-ratio: 1; }
   /* 选中表情包后输入栏上方的半透明暗色预览框（动图播放；左上收藏星标，右上关闭） */
   .emo-preview {
     position: absolute; left: 50%; bottom: 0; width: 52%; z-index: 3;
@@ -1589,7 +1590,7 @@
     <!-- 选中表情包后的预览框（位置由 updateChatInputBarPosition 贴在输入栏上方） -->
     <div id="emo-preview" class="emo-preview">
       <span id="emo-fav-btn" class="icon" data-icon="emo-fav" style="left: 10px;" onclick="toggleEmoFavorite()">☆</span>
-      <img id="emo-preview-img" alt="">
+      <img id="emo-preview-img" data-emo="1" alt="">
       <span class="icon" data-icon="emo-preview-close" style="right: 10px;" onclick="closeEmoPreview()">×</span>
     </div>
 
@@ -5216,7 +5217,8 @@
         bubble = document.createElement('div');
         bubble.className = 'msg-bubble-sticker';
         const img = document.createElement('img');
-        img.src = msg.url;
+        img.dataset.emo = '1';
+        img.src = getEmoStickerUrl(msg);
         img.alt = '';
         bubble.appendChild(img);
       } else if (msg.type === 'image' || msg.type === 'video') {
@@ -5398,7 +5400,7 @@
     if (sticker) {
       msgs.push({
         id: 'm_' + now + '_' + (++msgIdSeq), sender: 'me', type: 'sticker', text: '', time: now,
-        url: sticker.url, file: sticker.file, groupName: sticker.groupName || '',
+        groupId: sticker.groupId, file: sticker.file, groupName: sticker.groupName || '',
         visual: sticker.visual || '', cast: sticker.cast || '', meaning: sticker.meaning || ''
       });
     }
@@ -7652,50 +7654,108 @@
     }
   }
 
-  // ===== 表情包拓展面板（Emoticons 页：默认三组表情包，图片与 stickers_meta.json 存放于 GitHub 仓库） =====
+  // ===== 表情包拓展面板（Emoticons 页） =====
+  // 资源结构：每组一个文件夹 = 原图 + thumb/静态缩略图 + stickers_meta.json（file/visual/meaning）
+  // 内置组：默认三组（打包 APK 时把 EMO_BUILTIN_BASE 改成 './'，随 APK 一起打包）
+  // 新增组：GitHub 仓库根目录 groups.json 里登记，应用联网时自动拉取，无需重新打包
   const EMO_REPO_BASE = 'https://raw.githubusercontent.com/Charlo-ov/kakaotalk-emoticons/main/';
+  const EMO_BUILTIN_BASE = EMO_REPO_BASE;
   const EMO_TABS = ['Search', 'Emoticons', 'Mini', 'Discover'];
 
-  // 表情包组列表（默认三组；后续新增的组按同样结构加入即可）
-  // stickers 每项含 file/visual/meaning + url（原图，动图）+ thumb（静态缩略图：组目录/thumb/同名文件）
-  // 角色本名对照：画面描述里的叫法 -> 本名（只让 AI 认得是谁，不附带角色设定）
+  // 组配置与 groups.json 每项格式相同：id = 文件夹名；cover = 封面文件名；
+  // cast = 角色本名对照 [画面描述里的叫法, 本名]（只让 AI 认得是谁，不附带角色设定）
   const EMO_CAST_KAKAO_FRIENDS = [
-    [/爆炸头/, '제이지'], [/小熊/, '라이언'], [/兔装小人/, '무지'], [/鳄鱼/, '콘'], [/棕狗/, '프로도'],
-    [/蓝猫/, '네오'], [/白鸭|绿鸭/, '튜브'], [/粉桃/, '어피치']
+    ['爆炸头', '제이지'], ['小熊', '라이언'], ['兔装小人', '무지'], ['鳄鱼', '콘'], ['棕狗', '프로도'],
+    ['蓝猫', '네오'], ['白鸭', '튜브'], ['绿鸭', '튜브'], ['粉桃', '어피치']
   ];
-  const EMO_CAST_NINIZ = [
-    [/粉兔/, '스카피'], [/白海豹/, '앙몬드'], [/小熊猫/, '팬다 주니어'], [/企鹅/, '케로&베로니'],
-    [/河马/, '콥'], [/小黄鸟/, '빠냐'], [/绿恐龙/, '죠르디']
+  const EMO_BUILTIN_GROUPS = [
+    { id: 'hello-kakao-friends', name: 'Hello Kakao Friends', author: 'kakao', cover: '48_小熊抱桶啃炸鸡腿.webp', cast: EMO_CAST_KAKAO_FRIENDS },
+    { id: 'hello-niniz', name: 'HELLO NINIZ', author: 'kakao', cover: '05_小熊猫心形眼摇尾.webp', cast: [
+      ['粉兔', '스카피'], ['白海豹', '앙몬드'], ['小熊猫', '팬다 주니어'], ['企鹅', '케로&베로니'],
+      ['河马', '콥'], ['小黄鸟', '빠냐'], ['绿恐龙', '죠르디']
+    ] },
+    { id: 'kakao-friends-classic', name: 'Kakao Friends Classic', author: 'kakao', cover: '03_兔装小人张臂欢跳.png', cast: EMO_CAST_KAKAO_FRIENDS }
   ];
-  const emoticonGroups = [
-    makeRepoEmoGroup('hello-kakao-friends', 'Hello Kakao Friends', '48_小熊抱桶啃炸鸡腿.webp', EMO_CAST_KAKAO_FRIENDS),
-    makeRepoEmoGroup('hello-niniz', 'HELLO NINIZ', '05_小熊猫心形眼摇尾.webp', EMO_CAST_NINIZ),
-    makeRepoEmoGroup('kakao-friends-classic', 'Kakao Friends Classic', '03_兔装小人张臂欢跳.png', EMO_CAST_KAKAO_FRIENDS)
-  ];
+  const emoticonGroups = EMO_BUILTIN_GROUPS.map(cfg => makeEmoGroup(cfg, EMO_BUILTIN_BASE));
+  let emoRemoteGroupsState = 'idle'; // idle / loading / done（失败回到 idle，下次打开面板或网络恢复时重试）
   let emoPanelTab = 'Emoticons';
   let activeEmoGroupId = emoticonGroups[0].id;
   let lastEmojiPanelOpen = false;
+  // 选中/最近/收藏里的表情、发出的表情消息都只存“组 id + 文件名”（+ 给 AI 的文字），图片地址显示时再拼
   let selectedEmoSticker = null;   // 当前选中、显示在预览框里的表情包
-  let favoriteEmoStickers = [];    // 收藏夹（按 url 区分，新收藏的排最前，无上限）
+  let favoriteEmoStickers = [];    // 收藏夹（新收藏的排最前，无上限）
   let recentEmoStickers = [];      // 最近发送的表情（新发/重发的移到最前，最多 20 个）
   let emoRecentExpanded = false;   // 最近/收藏页“更多”展开状态（离开该页自动收起）
   let emoFavExpanded = false;
   const EMO_RECENT_MAX = 20;
   const EMO_COLLAPSED_COUNT = 5;
 
-  function makeRepoEmoGroup(dir, name, coverFile, castRules) {
-    const base = EMO_REPO_BASE + dir + '/';
-    return { id: dir, name, author: 'kakao', base, cover: base + 'thumb/' + encodeURIComponent(coverFile), castRules: castRules || [], stickers: null, loading: false, loadError: false };
+  function makeEmoGroup(cfg, rootBase) {
+    return {
+      id: cfg.id, name: cfg.name || cfg.id, author: cfg.author || '', cover: cfg.cover || '',
+      cast: Array.isArray(cfg.cast) ? cfg.cast : [], base: rootBase + cfg.id + '/',
+      stickers: null, loading: false, loadError: false
+    };
+  }
+
+  // 拉取 GitHub 上的 groups.json，把新增组追加到内置组后面（同 id 不重复添加）
+  async function loadRemoteEmoGroups() {
+    if (emoRemoteGroupsState !== 'idle') return;
+    emoRemoteGroupsState = 'loading';
+    try {
+      const res = await fetch(EMO_REPO_BASE + 'groups.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const list = await res.json();
+      (Array.isArray(list) ? list : []).forEach(cfg => {
+        if (cfg && cfg.id && !emoticonGroups.some(g => g.id === cfg.id)) {
+          emoticonGroups.push(makeEmoGroup(cfg, EMO_REPO_BASE));
+        }
+      });
+      emoRemoteGroupsState = 'done';
+    } catch (err) {
+      emoRemoteGroupsState = 'idle';
+    }
+    if (isEmojiPanelOpen) renderEmoPanel();
+  }
+
+  // 表情图片地址：按组 id 找到组的根目录；组还没加载到（如离线）时按 GitHub 目录约定兜底
+  function getEmoStickerUrl(ref, useThumb) {
+    const group = emoticonGroups.find(g => g.id === ref.groupId);
+    const base = group ? group.base : EMO_REPO_BASE + ref.groupId + '/';
+    return base + (useThumb ? 'thumb/' : '') + encodeURIComponent(ref.file);
+  }
+
+  function emoStickerKey(ref) {
+    return ref.groupId + '/' + ref.file;
   }
 
   // 按画面描述找出表情里出现的角色本名，如 “라이언、무지”
   function getEmoStickerCast(group, visual) {
     const names = [];
-    (group.castRules || []).forEach(([re, name]) => {
-      if (re.test(visual || '') && !names.includes(name)) names.push(name);
+    group.cast.forEach(([word, name]) => {
+      if (word && String(visual || '').includes(word) && !names.includes(name)) names.push(name);
     });
     return names.join('、');
   }
+
+  // 图片加载失败：换成透明图 + 浅灰占位框（不显示裂图图标），原地址记在 data-retry；网络恢复或重新渲染时自动重试
+  const EMO_BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.dataset.emo || img.src === EMO_BLANK_IMG) return;
+    img.dataset.retry = img.src;
+    img.src = EMO_BLANK_IMG;
+    img.classList.add('emo-broken');
+  }, true);
+  window.addEventListener('online', () => {
+    document.querySelectorAll('img.emo-broken').forEach(img => {
+      img.classList.remove('emo-broken');
+      img.src = img.dataset.retry;
+    });
+    emoticonGroups.forEach(g => { g.loadError = false; });
+    loadRemoteEmoGroups();
+    if (isEmojiPanelOpen) renderEmoPanel();
+  });
 
   // 右下角小脸：打开面板（先收起键盘与加号面板）；面板打开时该图标变为“键盘”，点击则收起面板并唤起键盘
   function onChatEmojiClick(e) {
@@ -7712,6 +7772,7 @@
     chatAlbumSelectedIds = [];
     isEmojiPanelOpen = true;
     emoRecentExpanded = emoFavExpanded = false;
+    loadRemoteEmoGroups();
     renderEmoPanel();
     syncChatInputState();
   }
@@ -7741,8 +7802,9 @@
       img.removeAttribute('src');
       return;
     }
-    if (img.src !== sticker.url) img.src = sticker.url;
-    const isFav = favoriteEmoStickers.some(s => s.url === sticker.url);
+    const url = getEmoStickerUrl(sticker);
+    if (img.src !== url) img.src = url;
+    const isFav = favoriteEmoStickers.some(s => emoStickerKey(s) === emoStickerKey(sticker));
     const favBtn = document.getElementById('emo-fav-btn');
     favBtn.textContent = isFav ? '★' : '☆';
     favBtn.classList.toggle('faved', isFav);
@@ -7765,7 +7827,7 @@
 
   // 发送表情后记入最近：已存在则移到最前，超出 20 个截掉末尾
   function addRecentEmoSticker(sticker) {
-    recentEmoStickers = [sticker, ...recentEmoStickers.filter(s => s.url !== sticker.url)].slice(0, EMO_RECENT_MAX);
+    recentEmoStickers = [sticker, ...recentEmoStickers.filter(s => emoStickerKey(s) !== emoStickerKey(sticker))].slice(0, EMO_RECENT_MAX);
     if (activeEmoGroupId === 'recent') renderEmoPanel();
   }
 
@@ -7782,7 +7844,7 @@
 
   function toggleEmoFavorite() {
     if (!selectedEmoSticker) return;
-    const idx = favoriteEmoStickers.findIndex(s => s.url === selectedEmoSticker.url);
+    const idx = favoriteEmoStickers.findIndex(s => emoStickerKey(s) === emoStickerKey(selectedEmoSticker));
     if (idx >= 0) {
       favoriteEmoStickers.splice(idx, 1);
     } else {
@@ -7815,11 +7877,12 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const list = await res.json();
       group.stickers = list.map(s => ({
-        ...s,
+        groupId: group.id,
         groupName: group.name,
-        cast: getEmoStickerCast(group, s.visual),
-        url: group.base + encodeURIComponent(s.file),
-        thumb: group.base + 'thumb/' + encodeURIComponent(s.file)
+        file: s.file,
+        visual: s.visual || '',
+        meaning: s.meaning || '',
+        cast: getEmoStickerCast(group, s.visual)
       }));
     } catch (err) {
       group.loadError = true;
@@ -7844,7 +7907,8 @@
     bar.innerHTML =
       btn(activeEmoGroupId === 'recent' ? 'active' : '', `selectEmoGroup('recent')`, '<span class="icon">最近</span>') +
       btn('', '', '<span class="icon">ALL</span>') +
-      emoticonGroups.map(g => btn(g.id === activeEmoGroupId ? 'active' : '', `selectEmoGroup('${g.id}')`, `<img src="${g.cover}" alt="">`)).join('') +
+      emoticonGroups.map(g => btn(g.id === activeEmoGroupId ? 'active' : '', `selectEmoGroup('${g.id}')`,
+        `<img data-emo="1" src="${getEmoStickerUrl({ groupId: g.id, file: g.cover }, true)}" alt="">`)).join('') +
       btn('', '', '<span class="icon">+</span>') +
       btn('', '', '<span class="icon">设置</span>');
 
@@ -7855,7 +7919,11 @@
       return;
     }
 
-    const group = emoticonGroups.find(g => g.id === activeEmoGroupId);
+    let group = emoticonGroups.find(g => g.id === activeEmoGroupId);
+    if (!group) {
+      activeEmoGroupId = emoticonGroups[0].id;
+      group = emoticonGroups[0];
+    }
     const title = document.createElement('div');
     title.className = 'emo-title';
     title.textContent = group.name;
@@ -7882,7 +7950,7 @@
 
   // 缩略图只显示静态图，点击后在预览框里播放动图
   function emoThumbsHtml(list, listKey) {
-    return list.map((s, i) => `<img src="${s.thumb}" loading="lazy" alt="" onclick="selectEmoSticker('${listKey}', ${i})">`).join('');
+    return list.map((s, i) => `<img data-emo="1" src="${getEmoStickerUrl(s, true)}" loading="lazy" alt="" onclick="selectEmoSticker('${listKey}', ${i})">`).join('');
   }
 
   // 最近/收藏分区：一行四个；未展开只显示前 5 个，超过 5 个时第 6 格为“更多”，点击全部展开（无收起）
