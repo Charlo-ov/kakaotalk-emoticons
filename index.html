@@ -323,7 +323,7 @@
   /* 最近/收藏页：超过 5 个时第 6 格为“更多 ⌄” */
   .emo-more { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; color: #333; cursor: pointer; }
   .emo-tip { text-align: center; font-size: 12px; color: #999; padding: 24px 0; }
-  img.emo-broken { background: #ececec; border-radius: 12px; aspect-ratio: 1; }
+  img.emo-broken, img.emo-retrying { background: #ececec; border-radius: 12px; aspect-ratio: 1; }
   /* 选中表情包后输入栏上方的半透明暗色预览框（动图播放；左上收藏星标，右上关闭） */
   .emo-preview {
     position: absolute; left: 50%; bottom: 0; width: 52%; z-index: 3;
@@ -7738,20 +7738,32 @@
     return names.join('、');
   }
 
-  // 图片加载失败：换成透明图 + 浅灰占位框（不显示裂图图标），原地址记在 data-retry；网络恢复或重新渲染时自动重试
+  // 图片加载失败：换成透明图 + 浅灰占位框（不显示裂图图标），原地址记在 data-retry。
+  // 任意一张表情图加载成功 = 网络已通（含只切梯子、系统不发 online 的情况），立即重试其余失败的图
   const EMO_BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-  document.addEventListener('error', (e) => {
-    const img = e.target;
-    if (!img || img.tagName !== 'IMG' || !img.dataset.emo || img.src === EMO_BLANK_IMG) return;
-    img.dataset.retry = img.src;
-    img.src = EMO_BLANK_IMG;
-    img.classList.add('emo-broken');
-  }, true);
-  window.addEventListener('online', () => {
+  function isEmoImg(img) { return img && img.tagName === 'IMG' && img.dataset.emo && img.src !== EMO_BLANK_IMG; }
+  function retryBrokenEmoImages() {
     document.querySelectorAll('img.emo-broken').forEach(img => {
-      img.classList.remove('emo-broken');
+      img.classList.replace('emo-broken', 'emo-retrying');
       img.src = img.dataset.retry;
     });
+  }
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!isEmoImg(img)) return;
+    img.dataset.retry = img.src;
+    img.src = EMO_BLANK_IMG;
+    img.classList.remove('emo-retrying');
+    img.classList.add('emo-broken');
+  }, true);
+  document.addEventListener('load', (e) => {
+    const img = e.target;
+    if (!isEmoImg(img)) return;
+    img.classList.remove('emo-broken', 'emo-retrying');
+    retryBrokenEmoImages();
+  }, true);
+  window.addEventListener('online', () => {
+    retryBrokenEmoImages();
     emoticonGroups.forEach(g => { g.loadError = false; });
     loadRemoteEmoGroups();
     if (isEmojiPanelOpen) renderEmoPanel();
