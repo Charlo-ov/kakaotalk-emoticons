@@ -84,7 +84,7 @@
   #page-multi-profile, #page-friend-home, #page-worldbook-list, #page-gallery, #page-voice-list { z-index: 10; }
   #page-profile-home { z-index: 15; }
   .edit-subpage { z-index: 20; }
-  #page-worldbook-editor, #page-friend-worldbook, #page-friend-album, #page-voice-editor, #page-friend-voice, #page-schedule-calendar { z-index: 22; }
+  #page-worldbook-editor, #page-friend-worldbook, #page-friend-album, #page-voice-editor, #page-friend-voice, #page-friend-emoticon, #page-schedule-calendar { z-index: 22; }
   #page-schedule-day { z-index: 24; }
   #page-gallery-picker, #page-schedule-editor { z-index: 26; }
   #page-image-viewer { z-index: 28; background: #111; color: #fff; padding: 16px; }
@@ -323,6 +323,7 @@
   /* 最近/收藏页：超过 5 个时第 6 格为“更多 ⌄” */
   .emo-more { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; color: #333; cursor: pointer; }
   .emo-tip { text-align: center; font-size: 12px; color: #999; padding: 24px 0; }
+  img.emo-broken, img.emo-retrying { background: #ececec; border-radius: 12px; aspect-ratio: 1; }
   /* 选中表情包后输入栏上方的半透明暗色预览框（动图播放；左上收藏星标，右上关闭） */
   .emo-preview {
     position: absolute; left: 50%; bottom: 0; width: 52%; z-index: 3;
@@ -331,6 +332,7 @@
   }
   .emo-preview.active { display: flex; }
   .emo-preview img { width: 62%; aspect-ratio: 1; object-fit: contain; }
+  .emo-preview img.emo-broken, .emo-preview img.emo-retrying { background: none; } /* 预览框加载失败：只留空的暗色框 */
   .emo-preview .icon { position: absolute; top: 10px; }
   .emo-preview .icon.faved { color: #fee500; }
   /* 聊天区表情包消息：无气泡底色，直接显示（动图播放） */
@@ -530,6 +532,11 @@
     display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: #111;
   }
   .circle-check.checked { background: #111; color: #fff; border-color: #111; }
+  /* 好友表情页：默认三组固定勾选（不可取消），新增组可勾选 */
+  .circle-check.fixed { opacity: .35; }
+  .emo-pick-name { display: flex; align-items: center; gap: 10px; }
+  .emo-pick-cover { width: 40px; height: 40px; object-fit: contain; }
+  .emo-pick-label { font-size: 12px; color: #999; padding: 14px 0 4px; }
 
   /* 表单编辑页面通用 */
   .persona-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -683,6 +690,7 @@
           <span class="icon" data-icon="worldbook" onclick="openFriendWorldbookSelect()">世界书</span>
           <span class="icon" data-icon="schedule" onclick="openFriendScheduleCalendar()">日程</span>
           <span class="icon" data-icon="voice" onclick="openFriendVoiceSelect()">声音</span>
+          <span class="icon" data-icon="emoticon" onclick="openFriendEmoticonSelect()">表情</span>
           <span class="icon" data-icon="album" onclick="openFriendAlbum()">相册</span>
           <span class="icon" data-icon="relation" onclick="openFriendRelation()">关系</span>
           <span class="icon" data-icon="add" onclick="onNewPostClick()">New Post</span>
@@ -1379,6 +1387,20 @@
     </div>
   </div>
 
+  <!-- 13-C. 好友表情包选择页面（好友主页 -> 表情）：默认三组人人都有，groups.json 里的新增组按好友勾选 -->
+  <div id="page-friend-emoticon" class="subpage subpage-white">
+    <div class="subpage-header">
+      <div class="subpage-top-left">
+        <span class="icon" data-icon="back" onclick="closeSubpage('page-friend-emoticon')">←</span>
+        <span class="topbar-title">表情</span>
+      </div>
+      <span class="small-text" onclick="saveFriendEmoticonSelect()">完成</span>
+    </div>
+    <div class="page-body">
+      <div id="friend-emoticon-list"></div>
+    </div>
+  </div>
+
   <!-- 14. 相簿页面（More -> 相簿，原图库） -->
   <div id="page-gallery" class="subpage subpage-white">
     <div class="subpage-header">
@@ -1589,7 +1611,7 @@
     <!-- 选中表情包后的预览框（位置由 updateChatInputBarPosition 贴在输入栏上方） -->
     <div id="emo-preview" class="emo-preview">
       <span id="emo-fav-btn" class="icon" data-icon="emo-fav" style="left: 10px;" onclick="toggleEmoFavorite()">☆</span>
-      <img id="emo-preview-img" alt="">
+      <img id="emo-preview-img" data-emo="1" alt="">
       <span class="icon" data-icon="emo-preview-close" style="right: 10px;" onclick="closeEmoPreview()">×</span>
     </div>
 
@@ -1727,6 +1749,7 @@
       posts: [],              // Profile Post 宫格照片数组（最新在最前）[{ id, mediaType, url }]
       worldbookIds: [],       // 好友关联的世界书 id 列表
       voiceId: null,          // 好友分配的 GPT-SoVITS 音色 id（null 表示未分配）
+      emoticonGroupIds: [],   // 好友拥有的新增表情包组 id（默认三组人人都有，不用存）
       managedFriends: [],     // 仅对用户 Profile 有效：特殊关联的好友 id 列表
       specialProfileId: null  // 仅对好友有效：绑定的特殊关联 Profile id（null 表示跟随当前默认 Profile）
     };
@@ -5216,7 +5239,8 @@
         bubble = document.createElement('div');
         bubble.className = 'msg-bubble-sticker';
         const img = document.createElement('img');
-        img.src = msg.url;
+        img.dataset.emo = '1';
+        img.src = getEmoStickerUrl(msg);
         img.alt = '';
         bubble.appendChild(img);
       } else if (msg.type === 'image' || msg.type === 'video') {
@@ -5398,7 +5422,7 @@
     if (sticker) {
       msgs.push({
         id: 'm_' + now + '_' + (++msgIdSeq), sender: 'me', type: 'sticker', text: '', time: now,
-        url: sticker.url, file: sticker.file, groupName: sticker.groupName || '',
+        groupId: sticker.groupId, file: sticker.file, groupName: sticker.groupName || '',
         visual: sticker.visual || '', cast: sticker.cast || '', meaning: sticker.meaning || ''
       });
     }
@@ -6974,7 +6998,7 @@
     }
   }
 
-  function buildAiChatPayload(room, friend, overrideVoicePerm, overrideMediaPerm) {
+  function buildAiChatPayload(room, friend, overrideVoicePerm, overrideMediaPerm, stickerPerm) {
     const userProf = getEffectiveProfileForFriend(friend);
     const isKorean = (friend.persona && friend.persona.language === '韩语');
     const rawSelfName = (friend.profile && friend.profile.name && friend.profile.name !== '/')
@@ -7022,6 +7046,9 @@
       ? mediaPerm.candidates
       : [];
     const allowMedia = albumCandidates.length > 0;
+    const stickerCandidates = (stickerPerm && stickerPerm.candidates) || [];
+    const allowSticker = stickerCandidates.length > 0;
+    const stickerClause = allowSticker ? '；在合适时也可以发送【你手机里的表情包】里的表情（sticker，单轮最多 1 个）' : '';
 
     let jsonSchemaHint = '';
     if (allowVoice && allowMedia) {
@@ -7041,6 +7068,7 @@
         ? '{"messages":[{"text":"韩语原文","translation":"带适度翻译腔的中文译文"}]}'
         : '{"messages":[{"text":"单条文字内容"}]}';
     }
+    if (allowSticker) jsonSchemaHint = jsonSchemaHint.replace(/\]\}$/, ',{"type":"sticker","sticker_id":"如S1"}]}');
 
     const languageRules = isKorean
       ? [
@@ -7084,16 +7112,18 @@
       ? [
           '【消息类型与条数规则】',
           (allowMedia
-            ? '1. 你本轮可以使用 text（文字消息）、voice（语音条），或在真正合适时附带发送【你的相册】里的照片/视频（image/video，单轮最多 2 条媒体，严禁伪造相册之外的图片或视频）。'
-            : '1. 你本轮可以使用 text（文字消息）或 voice（语音条），但不要自己伪造发送照片或视频。'),
+            ? `1. 你本轮可以使用 text（文字消息）、voice（语音条），或在真正合适时附带发送【你的相册】里的照片/视频（image/video，单轮最多 2 条媒体，严禁伪造相册之外的图片或视频）${stickerClause}。`
+            : `1. 你本轮可以使用 text（文字消息）或 voice（语音条），但不要自己伪造发送照片或视频${stickerClause}。`),
           `2. 顺着当下状态自然定条数：真只有一句话或此刻懒得多敲时直接 1 条收住，不要为了显得有反应硬补第二条；真有话聊、多念头涌出或要把${partnerLabel}的话接住再顺带说点自己的事时，就自然连发 3~6 条甚至更多短气泡分开说，绝不要把多句话塞进一两条长打字气泡里。`,
           '3. 严禁为了凑数而硬水废话，也严禁每轮都下意识凑成工整对称的两三条。'
         ].join('\n')
       : [
           '【消息类型与条数规则】',
           (allowMedia
-            ? '1. 你本轮主要使用 text（文字消息），在真正合适时也可以附带发送【你的相册】里的照片/视频（image/video，单轮最多 2 条媒体，严禁伪造语音或相册之外的图片/视频）。'
-            : '1. 你目前只能回复纯文字消息（你能看懂历史记录里的 [文字]、[语音条]、[照片]、[视频]、[表情包] 与 [系统提示]，但不要自己伪造发送语音/图片/视频/表情包）。'),
+            ? `1. 你本轮主要使用 text（文字消息），在真正合适时也可以附带发送【你的相册】里的照片/视频（image/video，单轮最多 2 条媒体，严禁伪造语音或相册之外的图片/视频）${stickerClause}。`
+            : (allowSticker
+                ? `1. 你本轮主要使用 text（文字消息）${stickerClause}；但不要自己伪造发送语音、图片或视频。`
+                : '1. 你目前只能回复纯文字消息（你能看懂历史记录里的 [文字]、[语音条]、[照片]、[视频]、[表情包] 与 [系统提示]，但不要自己伪造发送语音/图片/视频/表情包）。')),
           `2. 顺着当下状态自然定条数：真只有一句话或此刻懒得多敲时直接 1 条收住，不要为了显得有反应硬补第二条；真有话聊、多念头涌出或要把${partnerLabel}的话接住再顺带说点自己的事时，就自然连发 3~6 条甚至更多短气泡分开说，绝不要把多句话塞进一两条长气泡里。`,
           '3. 严禁为了凑数而硬水废话，也严禁每轮都下意识凑成工整对称的两三条。'
         ].join('\n');
@@ -7140,8 +7170,32 @@
       '1. 历史记录中 [表情包] 后的“画面：”就是你点开看到的那个表情本身（动图会动），“角色：”是里面的卡通角色，你本来就认识；“大致意思：”只是这个表情平时一般被拿来表达的意思，对方此刻的真实语气要结合前后消息和当时的气氛自己体会，可能和它完全不同。',
       '2. 表情和文字一样，是对方发来的一句话：跟在文字前后的表情是那句话的语气，单独发来的表情本身就是一句话。看到表情后回不回、怎么回、回多少，和看到文字时一样，全凭你此刻真实的状态、心情和你们的关系。',
       '3. 真人不会这样看表情：复述画面或照搬“大致意思”里的词，或者替对方的表情下结论（如“你发了个xx的表情”“看来你很xx”）。',
-      '4. 你现在没法发表情包，不要在消息里写 [表情包]、（表情）之类的文字假装发送。'
-    ].join('\n');
+      (allowSticker ? '' : '4. 本轮不发表情包；严禁在文字里写 [表情包]、（表情）之类的字样假装发送。')
+    ].filter(line => line !== '').join('\n');
+
+    // 列表按组分段：编号 + 画面 + 大致意思
+    let lastStickerGroup = '';
+    const stickerLines = stickerCandidates.map(c => {
+      const st = c.sticker;
+      const head = st.groupName !== lastStickerGroup ? `— ${st.groupName} —\n` : '';
+      lastStickerGroup = st.groupName;
+      return `${head}${c.code} ${st.visual}｜${st.meaning}`;
+    }).join('\n');
+
+    const stickerRuleBlock = allowSticker
+      ? [
+          '',
+          '【你手机里的表情包（按需选用，绝非必发）】',
+          '以下编号代表你 KakaoTalk 里已有的表情包：',
+          stickerLines,
+          '',
+          '发表情包的真实原则：',
+          `1. 用不用全凭自己的习惯：发不发、发多频繁，完全取决于你本身的性格、你和${partnerLabel}的关系亲疏以及此刻的心情——有的人聊几句就随手丢一个，有的人很少用表情，按你本来的样子来；绝不要因为手机里有表情包就觉得这轮该用一下。`,
+          `2. 表情包本身就是一句话或一个语气：可以单独发一个当作回复，也可以和 ${allowVoice ? 'text/voice' : 'text'} 按自然顺序随意混排，放在文字前面、后面或夹在几条消息中间都可以，怎么顺手怎么来；表情是用来带出文字之外的语气和情绪的，不要给自己的每句话都配一张“插图”。`,
+          '3. 只挑贴合此刻语气的：从上面挑最贴近你当下真实情绪的那一个；找不到合适的就不发，严禁拿意思不搭的表情凑数。',
+          '4. 发送格式：只需在 messages 数组里输出 {"type":"sticker","sticker_id":"对应编号"}，单轮最多 1 个；严禁在文字里写 [表情包]、（表情）之类的字样或描述自己发了什么表情。'
+        ].join('\n')
+      : '';
 
     const systemPrompt = [
       '【你就是你】',
@@ -7183,7 +7237,7 @@
       '1. 严禁模仿你在历史消息中的说话方式：不要复刻历史消息里的句式结构、开头模式、收尾节奏或语气。',
       '2. 严禁形成固定口癖或模板化表达：严禁反复使用同一个网络用语、同一类笑声或固定句尾词，绝大多数日常短句不带任何口癖符号也可以。',
       '',
-      messageTypeRuleBlock + voiceRuleBlock + mediaViewRuleBlock + stickerViewRuleBlock + albumRuleBlock,
+      messageTypeRuleBlock + voiceRuleBlock + mediaViewRuleBlock + stickerViewRuleBlock + albumRuleBlock + stickerRuleBlock,
       '',
       '【时间观念】',
       '结合当前时间、你的日程安排、历史消息时间戳以及距离上一条消息过去的时间，自然表现出像真人一样的等待感、作息感与回复反应。',
@@ -7216,7 +7270,7 @@
     return text.replace(FAKE_STICKER_INLINE_RE, '').trim();
   }
 
-  function parseAiReplyPayload(rawText, isKorean, allowVoice, albumCandidates) {
+  function parseAiReplyPayload(rawText, isKorean, allowVoice, albumCandidates, stickerCandidates) {
     let cleaned = String(rawText || '').trim();
     cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
 
@@ -7254,6 +7308,9 @@
       }
     });
     const usedAlbumCodes = new Set();
+    const stickerMap = {};
+    (stickerCandidates || []).forEach(c => { stickerMap[c.code] = c.sticker; });
+    let stickerSent = false;
     let mediaCount = 0;
     let fakeStickerDropped = 0;
     const cleanText = (raw) => {
@@ -7269,6 +7326,17 @@
         const text = cleanText(item);
         if (text) result.push({ type: 'text', text });
       } else if (item && typeof item === 'object') {
+        if (item.type === 'sticker') {
+          // 编号对不上或本轮已发过一个：丢掉（单轮最多 1 个表情）
+          const st = stickerMap[String(item.sticker_id || item.stickerId || '').trim().toUpperCase()];
+          if (!st || stickerSent) { fakeStickerDropped++; return; }
+          stickerSent = true;
+          result.push({
+            type: 'sticker', groupId: st.groupId, file: st.file, groupName: st.groupName,
+            visual: st.visual, cast: st.cast, meaning: st.meaning, text: ''
+          });
+          return;
+        }
         if (item.type === 'image' || item.type === 'video') {
           if (mediaCount >= 2) return;
           const codeKey = String(item.album_id || item.albumId || '').trim().toUpperCase();
@@ -7308,8 +7376,8 @@
     return { messages: result, voiceState, silent };
   }
 
-  function parseAiReplyMessages(rawText, isKorean, allowVoice, albumCandidates) {
-    return parseAiReplyPayload(rawText, isKorean, allowVoice, albumCandidates).messages;
+  function parseAiReplyMessages(rawText, isKorean, allowVoice, albumCandidates, stickerCandidates) {
+    return parseAiReplyPayload(rawText, isKorean, allowVoice, albumCandidates, stickerCandidates).messages;
   }
 
   // ===== 真人感回复间隔系统（读消息 + 反应时间 + 按字数/语种打字时间） =====
@@ -7452,6 +7520,16 @@
         ? Math.max(0, readReactDelayMs)
         : Math.round(800 + Math.random() * 1200);
 
+      if (item.type === 'sticker') {
+        await waitDelay(prePauseMs + Math.round(700 + Math.random() * 800));
+        if (!chatroomsList.includes(room)) return;
+        const now = Date.now();
+        appendMessagesToChatroom(room, {
+          ...item, id: 'm_' + now + '_' + (++msgIdSeq), sender: 'other', replyBatchId: batchId, time: now
+        });
+        continue;
+      }
+
       if ((item.type === 'image' || item.type === 'video') && item.url) {
         const pickUploadMs = (item.type === 'video')
           ? Math.round(2800 + Math.random() * 2600)
@@ -7592,7 +7670,8 @@
 
     const cleanUrl = cfg.url.trim().replace(/\/+$/, '');
     const endpoint = cleanUrl.endsWith('/chat/completions') ? cleanUrl : (cleanUrl + '/chat/completions');
-    const { systemPrompt, userPrompt, isKorean, voicePerm, mediaPerm } = buildAiChatPayload(room, friend);
+    const stickerPerm = await resolveTurnStickerPermission(room, friend);
+    const { systemPrompt, userPrompt, isKorean, voicePerm, mediaPerm } = buildAiChatPayload(room, friend, null, null, stickerPerm);
     const allowVoice = !!(voicePerm && (voicePerm.mode === 'available' || voicePerm.mode === 'continuing'));
     const albumCandidates = (mediaPerm && mediaPerm.mode === 'available' && Array.isArray(mediaPerm.candidates))
       ? mediaPerm.candidates
@@ -7631,9 +7710,10 @@
         }
       }
 
-      const { messages: parsedItems, voiceState, silent } = parseAiReplyPayload(rawContent, isKorean, allowVoice, albumCandidates);
+      const { messages: parsedItems, voiceState, silent } = parseAiReplyPayload(rawContent, isKorean, allowVoice, albumCandidates, stickerPerm.candidates);
       if (parsedItems.length === 0) {
         if (!silent) throw new Error('未解析到有效回复内容');
+        room.stickerStreak = 0;
         // 已读不回：界面不显示任何东西，只在对方的最后一条消息上记下，下轮提示词里告诉 AI
         if (lastSeenMsg && lastSeenMsg.sender === 'me' && chatroomsList.includes(room)) {
           lastSeenMsg.readNoReplyAt = Date.now();
@@ -7643,6 +7723,7 @@
 
       updateRoomVoiceStateAfterReply(room, voicePerm ? voicePerm.mode : 'text_only', parsedItems, voiceState);
       updateRoomMediaStateAfterReply(room, mediaPerm, parsedItems);
+      room.stickerStreak = parsedItems.some(m => m.type === 'sticker') ? (room.stickerStreak || 0) + 1 : 0;
 
       const apiElapsedMs = Date.now() - requestStartTime;
       const readReactDelayMs = Math.max(1200, rawReadReactMs - Math.round(apiElapsedMs * 0.35));
@@ -7652,50 +7733,126 @@
     }
   }
 
-  // ===== 表情包拓展面板（Emoticons 页：默认三组表情包，图片与 stickers_meta.json 存放于 GitHub 仓库） =====
+  // ===== 表情包拓展面板（Emoticons 页） =====
+  // 资源结构：每组一个文件夹 = 原图 + thumb/静态缩略图 + stickers_meta.json（file/visual/meaning）
+  // 内置组：默认三组（打包 APK 时把 EMO_BUILTIN_BASE 改成 './'，随 APK 一起打包）
+  // 新增组：GitHub 仓库根目录 groups.json 里登记，应用联网时自动拉取，无需重新打包
   const EMO_REPO_BASE = 'https://raw.githubusercontent.com/Charlo-ov/kakaotalk-emoticons/main/';
+  const EMO_BUILTIN_BASE = EMO_REPO_BASE;
   const EMO_TABS = ['Search', 'Emoticons', 'Mini', 'Discover'];
 
-  // 表情包组列表（默认三组；后续新增的组按同样结构加入即可）
-  // stickers 每项含 file/visual/meaning + url（原图，动图）+ thumb（静态缩略图：组目录/thumb/同名文件）
-  // 角色本名对照：画面描述里的叫法 -> 本名（只让 AI 认得是谁，不附带角色设定）
+  // 组配置与 groups.json 每项格式相同：id = 文件夹名；cover = 封面文件名；
+  // cast = 角色本名对照 [画面描述里的叫法, 本名]（只让 AI 认得是谁，不附带角色设定）
   const EMO_CAST_KAKAO_FRIENDS = [
-    [/爆炸头/, '제이지'], [/小熊/, '라이언'], [/兔装小人/, '무지'], [/鳄鱼/, '콘'], [/棕狗/, '프로도'],
-    [/蓝猫/, '네오'], [/白鸭|绿鸭/, '튜브'], [/粉桃/, '어피치']
+    ['爆炸头', '제이지'], ['小熊', '라이언'], ['兔装小人', '무지'], ['鳄鱼', '콘'], ['棕狗', '프로도'],
+    ['蓝猫', '네오'], ['白鸭', '튜브'], ['绿鸭', '튜브'], ['粉桃', '어피치']
   ];
-  const EMO_CAST_NINIZ = [
-    [/粉兔/, '스카피'], [/白海豹/, '앙몬드'], [/小熊猫/, '팬다 주니어'], [/企鹅/, '케로&베로니'],
-    [/河马/, '콥'], [/小黄鸟/, '빠냐'], [/绿恐龙/, '죠르디']
+  const EMO_BUILTIN_GROUPS = [
+    { id: 'hello-kakao-friends', name: 'Hello Kakao Friends', author: 'kakao', cover: '48_小熊抱桶啃炸鸡腿.webp', cast: EMO_CAST_KAKAO_FRIENDS },
+    { id: 'hello-niniz', name: 'HELLO NINIZ', author: 'kakao', cover: '05_小熊猫心形眼摇尾.webp', cast: [
+      ['粉兔', '스카피'], ['白海豹', '앙몬드'], ['小熊猫', '팬다 주니어'], ['企鹅', '케로&베로니'],
+      ['河马', '콥'], ['小黄鸟', '빠냐'], ['绿恐龙', '죠르디']
+    ] },
+    { id: 'kakao-friends-classic', name: 'Kakao Friends Classic', author: 'kakao', cover: '03_兔装小人张臂欢跳.png', cast: EMO_CAST_KAKAO_FRIENDS }
   ];
-  const emoticonGroups = [
-    makeRepoEmoGroup('hello-kakao-friends', 'Hello Kakao Friends', '48_小熊抱桶啃炸鸡腿.webp', EMO_CAST_KAKAO_FRIENDS),
-    makeRepoEmoGroup('hello-niniz', 'HELLO NINIZ', '05_小熊猫心形眼摇尾.webp', EMO_CAST_NINIZ),
-    makeRepoEmoGroup('kakao-friends-classic', 'Kakao Friends Classic', '03_兔装小人张臂欢跳.png', EMO_CAST_KAKAO_FRIENDS)
-  ];
+  const emoticonGroups = EMO_BUILTIN_GROUPS.map(cfg => makeEmoGroup(cfg, EMO_BUILTIN_BASE));
+  let emoRemoteGroupsState = 'idle'; // idle / loading / done（失败回到 idle，下次打开面板或网络恢复时重试）
   let emoPanelTab = 'Emoticons';
   let activeEmoGroupId = emoticonGroups[0].id;
   let lastEmojiPanelOpen = false;
+  // 选中/最近/收藏里的表情、发出的表情消息都只存“组 id + 文件名”（+ 给 AI 的文字），图片地址显示时再拼
   let selectedEmoSticker = null;   // 当前选中、显示在预览框里的表情包
-  let favoriteEmoStickers = [];    // 收藏夹（按 url 区分，新收藏的排最前，无上限）
+  let favoriteEmoStickers = [];    // 收藏夹（新收藏的排最前，无上限）
   let recentEmoStickers = [];      // 最近发送的表情（新发/重发的移到最前，最多 20 个）
   let emoRecentExpanded = false;   // 最近/收藏页“更多”展开状态（离开该页自动收起）
   let emoFavExpanded = false;
   const EMO_RECENT_MAX = 20;
   const EMO_COLLAPSED_COUNT = 5;
 
-  function makeRepoEmoGroup(dir, name, coverFile, castRules) {
-    const base = EMO_REPO_BASE + dir + '/';
-    return { id: dir, name, author: 'kakao', base, cover: base + 'thumb/' + encodeURIComponent(coverFile), castRules: castRules || [], stickers: null, loading: false, loadError: false };
+  function makeEmoGroup(cfg, rootBase) {
+    return {
+      id: cfg.id, name: cfg.name || cfg.id, author: cfg.author || '', cover: cfg.cover || '',
+      cast: Array.isArray(cfg.cast) ? cfg.cast : [], base: rootBase + cfg.id + '/',
+      stickers: null, loading: false, loadError: false
+    };
+  }
+
+  // 拉取 GitHub 上的 groups.json，把新增组追加到内置组后面（同 id 不重复添加）；返回 Promise，加载中重复调用共用同一个
+  let emoRemoteGroupsPromise = null;
+  function loadRemoteEmoGroups() {
+    if (emoRemoteGroupsState === 'done') return Promise.resolve();
+    if (emoRemoteGroupsPromise) return emoRemoteGroupsPromise;
+    emoRemoteGroupsState = 'loading';
+    emoRemoteGroupsPromise = (async () => {
+      try {
+        const res = await fetch(EMO_REPO_BASE + 'groups.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const list = await res.json();
+        (Array.isArray(list) ? list : []).forEach(cfg => {
+          if (cfg && cfg.id && !emoticonGroups.some(g => g.id === cfg.id)) {
+            emoticonGroups.push(makeEmoGroup(cfg, EMO_REPO_BASE));
+          }
+        });
+        emoRemoteGroupsState = 'done';
+      } catch (err) {
+        emoRemoteGroupsState = 'idle';
+      }
+      emoRemoteGroupsPromise = null;
+      if (isEmojiPanelOpen) renderEmoPanel();
+    })();
+    return emoRemoteGroupsPromise;
+  }
+
+  // 表情图片地址：按组 id 找到组的根目录；组还没加载到（如离线）时按 GitHub 目录约定兜底
+  function getEmoStickerUrl(ref, useThumb) {
+    const group = emoticonGroups.find(g => g.id === ref.groupId);
+    const base = group ? group.base : EMO_REPO_BASE + ref.groupId + '/';
+    return base + (useThumb ? 'thumb/' : '') + encodeURIComponent(ref.file);
+  }
+
+  function emoStickerKey(ref) {
+    return ref.groupId + '/' + ref.file;
   }
 
   // 按画面描述找出表情里出现的角色本名，如 “라이언、무지”
   function getEmoStickerCast(group, visual) {
     const names = [];
-    (group.castRules || []).forEach(([re, name]) => {
-      if (re.test(visual || '') && !names.includes(name)) names.push(name);
+    group.cast.forEach(([word, name]) => {
+      if (word && String(visual || '').includes(word) && !names.includes(name)) names.push(name);
     });
     return names.join('、');
   }
+
+  // 图片加载失败：换成透明图 + 浅灰占位框（不显示裂图图标），原地址记在 data-retry。
+  // 任意一张表情图加载成功 = 网络已通（含只切梯子、系统不发 online 的情况），立即重试其余失败的图
+  const EMO_BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  function isEmoImg(img) { return img && img.tagName === 'IMG' && img.dataset.emo && img.src !== EMO_BLANK_IMG; }
+  function retryBrokenEmoImages() {
+    document.querySelectorAll('img.emo-broken').forEach(img => {
+      img.classList.replace('emo-broken', 'emo-retrying');
+      img.src = img.dataset.retry;
+    });
+  }
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!isEmoImg(img)) return;
+    img.dataset.retry = img.src;
+    img.src = EMO_BLANK_IMG;
+    img.classList.remove('emo-retrying');
+    img.classList.add('emo-broken');
+  }, true);
+  document.addEventListener('load', (e) => {
+    const img = e.target;
+    if (!isEmoImg(img)) return;
+    img.classList.remove('emo-broken', 'emo-retrying');
+    retryBrokenEmoImages();
+  }, true);
+  window.addEventListener('online', () => {
+    retryBrokenEmoImages();
+    emoticonGroups.forEach(g => { g.loadError = false; });
+    loadRemoteEmoGroups();
+    if (isEmojiPanelOpen) renderEmoPanel();
+  });
 
   // 右下角小脸：打开面板（先收起键盘与加号面板）；面板打开时该图标变为“键盘”，点击则收起面板并唤起键盘
   function onChatEmojiClick(e) {
@@ -7712,6 +7869,7 @@
     chatAlbumSelectedIds = [];
     isEmojiPanelOpen = true;
     emoRecentExpanded = emoFavExpanded = false;
+    loadRemoteEmoGroups();
     renderEmoPanel();
     syncChatInputState();
   }
@@ -7741,8 +7899,9 @@
       img.removeAttribute('src');
       return;
     }
-    if (img.src !== sticker.url) img.src = sticker.url;
-    const isFav = favoriteEmoStickers.some(s => s.url === sticker.url);
+    const url = getEmoStickerUrl(sticker);
+    if (img.src !== url) img.src = url;
+    const isFav = favoriteEmoStickers.some(s => emoStickerKey(s) === emoStickerKey(sticker));
     const favBtn = document.getElementById('emo-fav-btn');
     favBtn.textContent = isFav ? '★' : '☆';
     favBtn.classList.toggle('faved', isFav);
@@ -7765,7 +7924,7 @@
 
   // 发送表情后记入最近：已存在则移到最前，超出 20 个截掉末尾
   function addRecentEmoSticker(sticker) {
-    recentEmoStickers = [sticker, ...recentEmoStickers.filter(s => s.url !== sticker.url)].slice(0, EMO_RECENT_MAX);
+    recentEmoStickers = [sticker, ...recentEmoStickers.filter(s => emoStickerKey(s) !== emoStickerKey(sticker))].slice(0, EMO_RECENT_MAX);
     if (activeEmoGroupId === 'recent') renderEmoPanel();
   }
 
@@ -7782,7 +7941,7 @@
 
   function toggleEmoFavorite() {
     if (!selectedEmoSticker) return;
-    const idx = favoriteEmoStickers.findIndex(s => s.url === selectedEmoSticker.url);
+    const idx = favoriteEmoStickers.findIndex(s => emoStickerKey(s) === emoStickerKey(selectedEmoSticker));
     if (idx >= 0) {
       favoriteEmoStickers.splice(idx, 1);
     } else {
@@ -7805,27 +7964,102 @@
     document.getElementById('emo-body').scrollTop = 0;
   }
 
-  async function loadEmoGroupStickers(groupId) {
+  function loadEmoGroupStickers(groupId) {
     const group = emoticonGroups.find(g => g.id === groupId);
-    if (!group || group.stickers || group.loading) return;
+    if (!group || group.stickers) return Promise.resolve();
+    if (group.loadPromise) return group.loadPromise;
     group.loading = true;
     group.loadError = false;
-    try {
-      const res = await fetch(group.base + 'stickers_meta.json');
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const list = await res.json();
-      group.stickers = list.map(s => ({
-        ...s,
-        groupName: group.name,
-        cast: getEmoStickerCast(group, s.visual),
-        url: group.base + encodeURIComponent(s.file),
-        thumb: group.base + 'thumb/' + encodeURIComponent(s.file)
-      }));
-    } catch (err) {
-      group.loadError = true;
-    }
-    group.loading = false;
-    if (isEmojiPanelOpen) renderEmoPanel();
+    group.loadPromise = (async () => {
+      try {
+        const res = await fetch(group.base + 'stickers_meta.json');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const list = await res.json();
+        group.stickers = list.map(s => ({
+          groupId: group.id,
+          groupName: group.name,
+          file: s.file,
+          visual: s.visual || '',
+          meaning: s.meaning || '',
+          cast: getEmoStickerCast(group, s.visual)
+        }));
+      } catch (err) {
+        group.loadError = true;
+      }
+      group.loading = false;
+      group.loadPromise = null;
+      if (isEmojiPanelOpen) renderEmoPanel();
+    })();
+    return group.loadPromise;
+  }
+
+  // ===== 好友表情包（好友主页 -> 表情）：默认三组人人都有；groups.json 里的新增组按好友勾选 =====
+  let tempSelectedEmoGroupIds = [];
+
+  function isBuiltinEmoGroup(id) {
+    return EMO_BUILTIN_GROUPS.some(cfg => cfg.id === id);
+  }
+
+  function openFriendEmoticonSelect() {
+    tempSelectedEmoGroupIds = [...(getCurrentTarget().emoticonGroupIds || [])];
+    const loading = loadRemoteEmoGroups();
+    renderFriendEmoticonSelect();
+    openSubpage('page-friend-emoticon');
+    loading.then(renderFriendEmoticonSelect);
+  }
+
+  function toggleFriendEmoGroup(id) {
+    const i = tempSelectedEmoGroupIds.indexOf(id);
+    if (i >= 0) tempSelectedEmoGroupIds.splice(i, 1);
+    else tempSelectedEmoGroupIds.push(id);
+    renderFriendEmoticonSelect();
+  }
+
+  function renderFriendEmoticonSelect() {
+    const esc = str => String(str).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+    const row = (g, checked, fixed) => `
+      <div class="select-friend-row"${fixed ? '' : ` onclick="toggleFriendEmoGroup('${esc(g.id)}')"`}>
+        <span class="emo-pick-name">
+          <img class="emo-pick-cover" data-emo="1" src="${getEmoStickerUrl({ groupId: g.id, file: g.cover }, true)}" alt="">
+          <span class="item-name">${esc(g.name)}</span>
+        </span>
+        <span class="circle-check${checked ? ' checked' : ''}${fixed ? ' fixed' : ''}">${checked ? '✓' : ''}</span>
+      </div>`;
+    const extra = emoticonGroups.filter(g => !isBuiltinEmoGroup(g.id));
+    const extraTip = emoRemoteGroupsState === 'loading' ? '加载中…'
+      : (emoRemoteGroupsState === 'done' ? '暂无新增表情包' : '加载失败，请检查网络');
+    document.getElementById('friend-emoticon-list').innerHTML =
+      '<div class="emo-pick-label">默认自带</div>' +
+      emoticonGroups.filter(g => isBuiltinEmoGroup(g.id)).map(g => row(g, true, true)).join('') +
+      '<div class="emo-pick-label">新增表情包</div>' +
+      (extra.length
+        ? extra.map(g => row(g, tempSelectedEmoGroupIds.includes(g.id), false)).join('')
+        : `<div class="emo-tip">${extraTip}</div>`);
+  }
+
+  function saveFriendEmoticonSelect() {
+    getCurrentTarget().emoticonGroupIds = [...tempSelectedEmoGroupIds];
+    closeSubpage('page-friend-emoticon');
+  }
+
+  // ===== 对方发表情包：默认三组 + 好友勾选的新增组，每轮按编号列给 AI =====
+  // 防刷屏：AI 连续两轮回复都带了表情，本轮不给列表；某组资料拉不到（最多等 3 秒）就只少这一组
+  async function resolveTurnStickerPermission(room, friend) {
+    if ((room.stickerStreak || 0) >= 2) return { mode: 'cooldown', candidates: [] };
+    const ids = [...new Set([...EMO_BUILTIN_GROUPS.map(cfg => cfg.id), ...(friend.emoticonGroupIds || [])])];
+    const loading = (async () => {
+      if (ids.some(id => !emoticonGroups.some(g => g.id === id))) await loadRemoteEmoGroups();
+      await Promise.all(ids.map(loadEmoGroupStickers));
+    })();
+    await Promise.race([loading, waitDelay(3000)]);
+    const candidates = [];
+    ids.forEach(id => {
+      const group = emoticonGroups.find(g => g.id === id);
+      ((group && group.stickers) || []).forEach(sticker => {
+        candidates.push({ code: 'S' + (candidates.length + 1), sticker });
+      });
+    });
+    return { mode: candidates.length ? 'available' : 'none', candidates };
   }
 
   function renderEmoPanel() {
@@ -7844,7 +8078,8 @@
     bar.innerHTML =
       btn(activeEmoGroupId === 'recent' ? 'active' : '', `selectEmoGroup('recent')`, '<span class="icon">最近</span>') +
       btn('', '', '<span class="icon">ALL</span>') +
-      emoticonGroups.map(g => btn(g.id === activeEmoGroupId ? 'active' : '', `selectEmoGroup('${g.id}')`, `<img src="${g.cover}" alt="">`)).join('') +
+      emoticonGroups.map(g => btn(g.id === activeEmoGroupId ? 'active' : '', `selectEmoGroup('${g.id}')`,
+        `<img data-emo="1" src="${getEmoStickerUrl({ groupId: g.id, file: g.cover }, true)}" alt="">`)).join('') +
       btn('', '', '<span class="icon">+</span>') +
       btn('', '', '<span class="icon">设置</span>');
 
@@ -7855,7 +8090,11 @@
       return;
     }
 
-    const group = emoticonGroups.find(g => g.id === activeEmoGroupId);
+    let group = emoticonGroups.find(g => g.id === activeEmoGroupId);
+    if (!group) {
+      activeEmoGroupId = emoticonGroups[0].id;
+      group = emoticonGroups[0];
+    }
     const title = document.createElement('div');
     title.className = 'emo-title';
     title.textContent = group.name;
@@ -7882,7 +8121,7 @@
 
   // 缩略图只显示静态图，点击后在预览框里播放动图
   function emoThumbsHtml(list, listKey) {
-    return list.map((s, i) => `<img src="${s.thumb}" loading="lazy" alt="" onclick="selectEmoSticker('${listKey}', ${i})">`).join('');
+    return list.map((s, i) => `<img data-emo="1" src="${getEmoStickerUrl(s, true)}" loading="lazy" alt="" onclick="selectEmoSticker('${listKey}', ${i})">`).join('');
   }
 
   // 最近/收藏分区：一行四个；未展开只显示前 5 个，超过 5 个时第 6 格为“更多”，点击全部展开（无收起）
