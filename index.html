@@ -8070,15 +8070,16 @@
 
     const bar = document.getElementById('emo-group-bar');
     const body = document.getElementById('emo-body');
+    const keepScroll = body.scrollTop; // 组资料加载完重绘时保持滚动位置（切换组时由 selectEmoGroup 归零）
     body.innerHTML = '';
     bar.style.display = emoPanelTab === 'Emoticons' ? 'flex' : 'none';
     if (emoPanelTab !== 'Emoticons') return; // Search / Mini / Discover 暂未搭建
 
-    // 顶部组栏：ALL、添加、表情设置先占位不做
+    // 顶部组栏：最近、ALL、各组封面；添加、表情设置先占位不做
     const btn = (cls, onclick, inner) => `<div class="emo-group-btn ${cls}" onclick="${onclick}">${inner}</div>`;
     bar.innerHTML =
       btn(activeEmoGroupId === 'recent' ? 'active' : '', `selectEmoGroup('recent')`, '<span class="icon">最近</span>') +
-      btn('', '', '<span class="icon">ALL</span>') +
+      btn(activeEmoGroupId === 'all' ? 'active' : '', `selectEmoGroup('all')`, '<span class="icon">ALL</span>') +
       emoticonGroups.map(g => btn(g.id === activeEmoGroupId ? 'active' : '', `selectEmoGroup('${g.id}')`,
         `<img data-emo="1" src="${getEmoStickerUrl({ groupId: g.id, file: g.cover }, true)}" alt="">`)).join('') +
       btn('', '', '<span class="icon">+</span>') +
@@ -8091,33 +8092,30 @@
       return;
     }
 
-    let group = emoticonGroups.find(g => g.id === activeEmoGroupId);
-    if (!group) {
-      activeEmoGroupId = emoticonGroups[0].id;
-      group = emoticonGroups[0];
+    // ALL：全部表情包按组栏从左到右的顺序从上到下排列；单组：只显示该组
+    let groups = emoticonGroups;
+    if (activeEmoGroupId !== 'all') {
+      const group = emoticonGroups.find(g => g.id === activeEmoGroupId) || emoticonGroups[0];
+      activeEmoGroupId = group.id;
+      groups = [group];
     }
-    const title = document.createElement('div');
-    title.className = 'emo-title';
-    title.textContent = group.name;
-    const author = document.createElement('span');
-    author.textContent = group.author + ' ›';
-    title.appendChild(author);
-    body.appendChild(title);
+    body.innerHTML = groups.map(emoGroupSectionHtml).join('');
+    body.scrollTop = keepScroll;
+  }
 
-    const content = document.createElement('div');
+  // 一组表情：标题（组名 + 作者 ›）+ 一行四个缩略图；资料未加载时自动加载
+  function emoGroupSectionHtml(group) {
+    const esc = str => String(str).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+    let content;
     if (group.stickers) {
-      content.className = 'emo-grid';
-      content.innerHTML = emoThumbsHtml(group.stickers, group.id);
+      content = `<div class="emo-grid">${emoThumbsHtml(group.stickers, group.id)}</div>`;
     } else if (group.loadError) {
-      content.className = 'emo-tip';
-      content.textContent = '加载失败，点击重试';
-      content.onclick = () => loadEmoGroupStickers(group.id);
+      content = `<div class="emo-tip" onclick="loadEmoGroupStickers('${esc(group.id)}')">加载失败，点击重试</div>`;
     } else {
-      content.className = 'emo-tip';
-      content.textContent = '加载中…';
+      content = '<div class="emo-tip">加载中…</div>';
       loadEmoGroupStickers(group.id);
     }
-    body.appendChild(content);
+    return `<div class="emo-title">${esc(group.name)}<span>${esc(group.author)} ›</span></div>` + content;
   }
 
   // 缩略图只显示静态图，点击后在预览框里播放动图
