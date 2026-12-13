@@ -11,9 +11,15 @@ groups.json                 新增表情包组的登记表（应用联网时自�
   thumb/01_xxx.webp ...     静态缩略图（由 tools/make_thumbs.py 生成，文件名与原图相同）
   stickers_meta.json        每个表情的文件名、画面描述、大致意思（AI 读的就是这个）
 tools/make_thumbs.py        缩略图生成脚本
+tools/check_group.py        新增组完整性检查（python3 tools/check_group.py <组id>，输出 OK 才算合格）
+AGENTS.md                   交给 AI agent 处理新表情包时它要遵守的流程
 ```
 
 默认三组（hello-kakao-friends、hello-niniz、kakao-friends-classic）写在应用代码里，打包 APK 时一起打进去，每个角色都自带；**不要在 groups.json 里重复登记它们**。
+
+## 交给 AI agent 处理（推荐）
+
+把下载好的图片文件夹直接传到仓库根目录，然后让连接了本仓库的 AI agent 按 `AGENTS.md` 处理：它会看图写描述、重命名、生成缩略图、登记 `groups.json` 并运行检查。下面是手动操作时的完整步骤。
 
 ## 上传一组新表情包（无需重新打包 APK）
 
