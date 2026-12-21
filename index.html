@@ -66,6 +66,9 @@
     overflow: hidden; text-overflow: ellipsis;
     word-break: break-word; overflow-wrap: anywhere;
   }
+  /* 最新消息是表情包：小缩略图 + “表情符号” */
+  .chat-item-preview.sticker { display: flex; align-items: center; gap: 6px; }
+  .chat-item-preview.sticker img { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; border-radius: 4px; }
   .chat-item-time { font-size: 11px; color: #888; flex-shrink: 0; line-height: 1.3; padding-top: 1px; }
 
   /* 全屏子页面通用 */
@@ -1897,7 +1900,7 @@
     if (lastMsg.type === 'image') return '照片';
     if (lastMsg.type === 'video') return '视频';
     if (lastMsg.type === 'voice') return '语音消息';
-    if (lastMsg.type === 'sticker') return '表情包';
+    if (lastMsg.type === 'sticker') return '表情符号';
     return (lastMsg.text || '').replace(/\s+/g, ' ').trim();
   }
 
@@ -1968,6 +1971,15 @@
         const preview = document.createElement('div');
         preview.className = 'chat-item-preview';
         preview.textContent = previewText;
+        const lastMsg = room.messages[room.messages.length - 1];
+        if (lastMsg.type === 'sticker' && !lastMsg.recalled) {
+          preview.classList.add('sticker');
+          const img = document.createElement('img');
+          img.dataset.emo = '1';
+          img.src = getEmoStickerUrl(lastMsg, true);
+          img.alt = '';
+          preview.prepend(img);
+        }
         info.appendChild(preview);
       }
 
