@@ -28,6 +28,10 @@
   .navbar { height: 52px; display: flex; border-top: 1px solid #eee; background: #fff; flex-shrink: 0; }
   .nav-item { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #888; cursor: pointer; }
   .nav-item.active { color: #000; font-weight: bold; }
+  /* 底部导航未读气泡：贴在图标右上角 */
+  .nav-label { position: relative; }
+  .nav-badge { position: absolute; top: -10px; left: calc(100% - 4px); font-weight: bold; }
+  .nav-badge:empty { display: none; }
 
   /* Friends 页面：个人资料栏 & 好友列表 */
   .my-profile-row { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid #eee; }
@@ -70,6 +74,12 @@
   .chat-item-preview.sticker { display: flex; align-items: center; gap: 6px; }
   .chat-item-preview.sticker img { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; border-radius: 4px; }
   .chat-item-time { font-size: 11px; color: #888; flex-shrink: 0; line-height: 1.3; padding-top: 1px; }
+  /* 聊天室一栏右侧：时间 + 下方未读红色气泡 */
+  .chat-item-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .unread-badge {
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; box-sizing: border-box;
+    background: #f2483c; color: #fff; font-size: 11px; font-weight: bold; line-height: 18px; text-align: center;
+  }
 
   /* 全屏子页面通用 */
   .subpage {
@@ -667,7 +677,7 @@
   <!-- 底部导航栏 -->
   <div class="navbar">
     <div class="nav-item active" onclick="switchTab('friends', this)">Friends</div>
-    <div class="nav-item" onclick="switchTab('chats', this)">Chats</div>
+    <div class="nav-item" onclick="switchTab('chats', this)"><span class="nav-label">Chats<span id="nav-chats-badge" class="unread-badge nav-badge"></span></span></div>
     <div class="nav-item" onclick="switchTab('calls', this)">Calls</div>
     <div class="nav-item" onclick="switchTab('more', this)">More</div>
   </div>
@@ -1928,10 +1938,14 @@
 
     list.forEach(m => room.messages.push(m));
     room.lastTime = list[list.length - 1].time || Date.now();
+
+    // 没有正在看这个聊天室时，对方发来的消息计入未读
+    const activeRoom = (activeChatroomIndex >= 0) ? chatroomsList[activeChatroomIndex] : null;
+    const isViewing = activeRoom === room && document.getElementById('page-chatroom').classList.contains('active');
+    if (!isViewing) room.unread = (room.unread || 0) + list.filter(m => m.sender === 'other').length;
     moveChatroomToTop(room);
 
-    const activeRoom = (activeChatroomIndex >= 0) ? chatroomsList[activeChatroomIndex] : null;
-    if (activeRoom === room && document.getElementById('page-chatroom').classList.contains('active')) {
+    if (isViewing) {
       const area = document.getElementById('chat-messages-area');
       const isMeBatch = list.some(m => m.sender === 'me');
       const nearBottom = !area || area.clientHeight <= 0 || (area.scrollTop + area.clientHeight >= area.scrollHeight - 80);
@@ -1986,14 +2000,30 @@
       left.appendChild(avatar);
       left.appendChild(info);
 
+      const right = document.createElement('div');
+      right.className = 'chat-item-right';
       const timeSpan = document.createElement('span');
       timeSpan.className = 'chat-item-time';
       timeSpan.textContent = formatChatTime(room.lastTime);
+      right.appendChild(timeSpan);
+      if (room.unread > 0) {
+        const badge = document.createElement('span');
+        badge.className = 'unread-badge';
+        badge.textContent = formatUnreadCount(room.unread);
+        right.appendChild(badge);
+      }
 
       row.appendChild(left);
-      row.appendChild(timeSpan);
+      row.appendChild(right);
       container.appendChild(row);
     });
+    // 底部导航 Chats：所有聊天室未读总数
+    const total = chatroomsList.reduce((sum, r) => sum + (r.unread || 0), 0);
+    document.getElementById('nav-chats-badge').textContent = total > 0 ? formatUnreadCount(total) : '';
+  }
+
+  function formatUnreadCount(n) {
+    return n > 999 ? '999+' : String(n);
   }
 
   function renderFriendsList() {
@@ -5474,6 +5504,10 @@
     openSubpage('page-chatroom');
     syncChatInputState();
     renderChatMessages();
+    if (room.unread) {
+      room.unread = 0;
+      renderChatsList();
+    }
   }
 
   function onChatClick() {
