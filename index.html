@@ -290,48 +290,56 @@
     font-size: 14px; color: #111; cursor: pointer;
   }
 
-  /* 拨打通话底部弹窗 */
+  /* 拨打通话底部弹窗（浅灰底 + 白色圆角卡片） */
   .call-sheet-mask { position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: none; z-index: 38; }
   .call-sheet-mask.active { display: block; }
   .call-sheet {
-    position: absolute; left: 0; right: 0; bottom: 0; padding: 0 14px 20px;
-    background: #fff; color: #111; border-radius: 16px 16px 0 0;
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px 48px;
+    background: #f5f5f5; color: #111; border-radius: 20px 20px 0 0;
   }
-  .call-sheet-title { font-size: 16px; font-weight: bold; padding: 8px 2px 12px; }
+  .call-sheet-title { text-align: center; font-size: 15px; font-weight: bold; padding: 10px 0 14px; }
   .call-sheet-card {
-    display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 8px;
-    background: #f5f5f5; border-radius: 12px; font-size: 15px; cursor: pointer;
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px;
+    background: #fff; border-radius: 12px; font-size: 15px; cursor: pointer;
   }
-  .call-sheet-sub { font-size: 12px; color: #888; margin-top: 2px; }
+  .call-sheet-card .icon { width: 38px; height: 38px; border: none; border-radius: 12px; background: #e4f6e9; color: #22a447; font-size: 11px; }
+  .call-sheet-sub { font-size: 13px; color: #888; margin-top: 2px; }
+  .chat-plus-action-row + .chat-plus-action-row { border-top: none; padding-top: 0; }
 
   /* 语音通话页：连接中（.live 前）/ 通话中（.live） */
-  #page-voice-call { z-index: 40; background: #1c1c1e; padding: 14px 14px 28px; justify-content: flex-start; gap: 12px; }
+  #page-voice-call { z-index: 40; background: #111; padding: 0 0 26px; justify-content: flex-start; }
+  #page-voice-call.live { background: #1c1c1e; }
   #page-voice-call.live .vc-wait-only, #page-voice-call:not(.live) .vc-live-only { display: none; }
-  .vc-top { display: flex; align-items: flex-start; min-height: 44px; flex-shrink: 0; }
-  .vc-top-right { display: flex; gap: 8px; margin-left: auto; }
-  .vc-title { font-size: 17px; font-weight: bold; }
-  .vc-count { font-size: 12px; color: #aaa; margin-left: 6px; font-weight: normal; }
-  .vc-timer { font-size: 13px; color: #aaa; margin-top: 2px; }
-  .vc-wait-card, .vc-panel {
-    flex: 1; position: relative; background: #2c2c2e; border-radius: 16px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  .vc-top { display: flex; align-items: center; height: 52px; padding: 0 12px; flex-shrink: 0; }
+  .vc-top-right { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+  .vc-top-btn { width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: #48484a; color: #fff; font-size: 10px; }
+  .vc-title { font-size: 15px; font-weight: bold; }
+  .vc-count { margin-left: 4px; }
+  .vc-timer { font-size: 11px; color: #8e8e93; margin-top: 1px; }
+  .vc-wait-card {
+    flex: 1; margin: 4px 8px 0; background: #222; border-radius: 14px;
+    display: flex; flex-direction: column; align-items: center; padding-top: 84px;
   }
   .vc-wait-name { font-size: 20px; font-weight: bold; }
-  .vc-wait-status { font-size: 14px; color: #bbb; display: flex; align-items: center; gap: 6px; margin: 8px 0 22px; }
-  .vc-dots { display: inline-flex; gap: 4px; }
-  .vc-dots i { width: 6px; height: 6px; border-radius: 50%; background: #fee500; animation: vcDot 1.2s infinite ease-in-out; }
-  .vc-dots i:nth-child(2) { animation-delay: 0.2s; }
-  .vc-dots i:nth-child(3) { animation-delay: 0.4s; }
-  @keyframes vcDot { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1.3); opacity: 1; } }
-  .vc-avatar { width: 96px; height: 96px; border-radius: 36px; background: #555 center / cover no-repeat; }
-  .vc-panels { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-  .vc-panel-name { position: absolute; left: 12px; bottom: 10px; font-size: 13px; }
-  .vc-wave { position: absolute; right: 10px; bottom: 8px; color: #fee500; display: none; }
+  .vc-wait-status { font-size: 13px; color: #aaa; margin-top: 6px; }
+  .vc-dots { display: flex; align-items: center; gap: 7px; height: 10px; margin-top: 18px; }
+  .vc-dots i { width: 10px; height: 10px; border-radius: 50%; background: #fee500; animation: vcDot 1.2s infinite ease-in-out; }
+  .vc-dots i:nth-child(2) { animation-delay: -0.8s; }
+  .vc-dots i:nth-child(3) { animation-delay: -0.4s; }
+  @keyframes vcDot { 0%, 45%, 100% { transform: scale(0.5); opacity: 0.45; } 15%, 30% { transform: scale(1); opacity: 1; } }
+  .vc-avatar { width: 56px; height: 56px; border-radius: 22px; background: #555 center / cover no-repeat; flex-shrink: 0; }
+  .vc-wait-card .vc-avatar { width: 64px; height: 64px; border-radius: 25px; margin-top: 40px; }
+  .vc-panels { flex: 1; display: flex; flex-direction: column; gap: 7px; min-height: 0; margin-top: 4px; }
+  .vc-panel { flex: 1; position: relative; background: #2a2a2c; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+  .vc-panel-name { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 13px; }
+  .vc-wave { position: absolute; right: 8px; bottom: 12px; min-width: 0; height: 18px; padding: 0 2px; font-size: 10px; color: #fee500; display: none; }
   .vc-wave.on { display: inline-flex; }
-  .vc-bottom { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; flex-shrink: 0; }
-  .vc-btn { width: 54px; height: 54px; border: none; border-radius: 50%; padding: 0; background: #3a3a3c; color: #fff; font-size: 11px; }
-  .vc-btn.on { background: #fff; color: #111; }
-  .vc-btn.vc-hangup { background: #ff3b30; }
+  .vc-bottom { display: flex; justify-content: space-between; align-items: center; padding: 0 33px; margin-top: 52px; flex-shrink: 0; }
+  #page-voice-call.live .vc-bottom { margin-top: 15px; }
+  .vc-btn { width: 46px; height: 46px; padding: 0; border: none; border-radius: 50%; background: #3a3a3c; color: #fff; font-size: 10px; }
+  .vc-btn.on { background: #e5e5ea; color: #111; }
+  .vc-btn.vc-hangup { background: #f2553c; }
+  #page-voice-call:not(.live) [data-icon="call-camera"] { color: #777; }
 
   .chat-album-all-mask {
     position: absolute; inset: 0; background: rgba(0,0,0,0.45);
@@ -1763,26 +1771,26 @@
     <div class="vc-top">
       <div class="vc-live-only">
         <div class="vc-title"><span id="vc-title-name"></span><span class="vc-count">2</span></div>
-        <div id="vc-timer" class="vc-timer">00:00</div>
+        <div id="vc-timer" class="vc-timer">0:00</div>
       </div>
       <div class="vc-top-right">
         <span class="icon vc-wait-only" data-icon="call-more">⋯</span>
         <span class="icon vc-wait-only" data-icon="call-minimize">最小化</span>
-        <span class="icon vc-live-only" data-icon="call-settings">设置</span>
-        <span class="icon vc-live-only" data-icon="call-invite">邀请</span>
-        <span class="icon vc-live-only" data-icon="call-fold">∨</span>
+        <span class="icon vc-top-btn vc-live-only" data-icon="call-settings">设置</span>
+        <span class="icon vc-top-btn vc-live-only" data-icon="call-invite">邀请</span>
+        <span class="icon vc-top-btn vc-live-only" data-icon="call-fold">∨</span>
       </div>
     </div>
     <div class="vc-wait-card vc-wait-only">
       <div id="vc-wait-name" class="vc-wait-name"></div>
-      <div class="vc-wait-status">连接中<span class="vc-dots"><i></i><i></i><i></i></span></div>
+      <div class="vc-wait-status">连接中</div>
+      <div class="vc-dots"><i></i><i></i><i></i></div>
       <div id="vc-wait-avatar" class="vc-avatar"></div>
     </div>
-    <!-- 上：用户自己；下：对方。谁在出声，谁的卡片右下角亮黄色波形 -->
+    <!-- 上：用户自己；下：对方（底部居中显示名字）。谁在出声，谁的卡片右下角亮黄色波形 -->
     <div class="vc-panels vc-live-only">
       <div class="vc-panel">
         <div id="vc-me-avatar" class="vc-avatar"></div>
-        <div id="vc-me-name" class="vc-panel-name"></div>
         <span id="vc-wave-me" class="icon vc-wave" data-icon="call-wave">波形</span>
       </div>
       <div class="vc-panel">
@@ -6721,9 +6729,8 @@
 
   function formatCallDuration(sec) {
     const s = Math.max(0, Math.floor(sec || 0));
-    const pad = n => String(n).padStart(2, '0');
-    const mmss = `${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
-    return s >= 3600 ? `${Math.floor(s / 3600)}:${mmss}` : mmss;
+    const ss = String(s % 60).padStart(2, '0');
+    return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${ss}` : `${Math.floor(s / 60)}:${ss}`;
   }
 
   function startVoiceCall(friend) {
@@ -6734,9 +6741,8 @@
     voiceCall = { friend, room: chatroomsList.find(r => r.friendId === friend.id), live: false, startAt: 0, muted: false, speaker: false };
     ['vc-wait-name', 'vc-title-name', 'vc-friend-name'].forEach(id => { document.getElementById(id).textContent = name; });
     ['vc-wait-avatar', 'vc-friend-avatar'].forEach(id => applyImageStyle(document.getElementById(id), friend.profile.avatar));
-    document.getElementById('vc-me-name').textContent = prof.profile.name;
     applyImageStyle(document.getElementById('vc-me-avatar'), prof.profile.avatar);
-    document.getElementById('vc-timer').textContent = '00:00';
+    document.getElementById('vc-timer').textContent = '0:00';
     document.getElementById('page-voice-call').classList.remove('live');
     syncCallButtons();
     openSubpage('page-voice-call');
