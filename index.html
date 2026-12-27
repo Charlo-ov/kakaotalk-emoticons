@@ -6769,8 +6769,8 @@
     return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${ss}` : `${Math.floor(s / 60)}:${ss}`;
   }
 
-  const CALL_DONE_MS = 1200; // 用户停下后连续 1.2 秒没有新的声音才算说完
-  const CALL_VAD_MS = 600;   // 腾讯识别的断句静音阈值；断句后再等 600ms，合计 1.2 秒
+  const CALL_DONE_MS = 4000; // 用户停下后连续 4 秒没有新的声音才算说完
+  const CALL_VAD_MS = 1000;  // 腾讯识别的断句静音阈值（用它的默认值）；断句后再等 3 秒，合计 4 秒
   const CALL_VOLUME = 1.5;        // 通话里对方声音的音量倍数
   const CALL_NOISE_RMS = 0.01;    // 麦克风音量超过它算“那边有动静”（低于说话的 0.02），要实测调
   const CALL_NOISE_MIN_MS = 500;  // 一段沉默里动静累计超过 0.5 秒才算“能听到动静”
@@ -6890,7 +6890,7 @@
     let st = c.status || '';
     if (!c.live) st = '响铃中' + (c.turn ? ' · ' + st : '');
     else if (c.userSpeaking) st = '听你说话中';
-    else if (c.commitTimer) st = `等待确认说完（${((now - c.lastVoiceAt) / 1000).toFixed(1)}/1.2s）`;
+    else if (c.commitTimer) st = `等待确认说完（${((now - c.lastVoiceAt) / 1000).toFixed(1)}/${CALL_DONE_MS / 1000}s）`;
     else if (!c.turn) st = `沉默计时 ${((now - c.silenceFrom) / 1000).toFixed(1)}/${((c.silenceDue - c.silenceFrom) / 1000).toFixed(1)}s`
       + ` · 麦克风 ${c.micRms.toFixed(3)} · 动静 ${(c.noiseMs / 1000).toFixed(1)}s`;
     document.getElementById('vc-debug-state').textContent = (c.muted ? '[静音] ' : '') + st;
@@ -7113,7 +7113,7 @@
     }
   }
 
-  // ---- 识别：边说边出结果；句末后等满 1.2 秒静音才算说完 ----
+  // ---- 识别：边说边出结果；句末后等满 4 秒静音才算说完 ----
   function startCallAsr(c) {
     if (!/^\d+$/.test(asrConfig.appid) || !asrConfig.secretId || !asrConfig.secretKey) {
       callLog(c, '未配置语音识别（More → 语音识别），听不到你说话');
