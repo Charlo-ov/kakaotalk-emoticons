@@ -330,7 +330,14 @@
   .vc-avatar { width: 56px; height: 56px; border-radius: 22px; background: #555 center / cover no-repeat; flex-shrink: 0; }
   .vc-wait-card .vc-avatar { width: 64px; height: 64px; border-radius: 25px; margin-top: 40px; }
   .vc-panels { flex: 1; display: flex; flex-direction: column; gap: 7px; min-height: 0; margin-top: 4px; }
-  .vc-panel { flex: 1; position: relative; background: #2a2a2c; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+  .vc-panel { flex: 1; position: relative; background: #2a2a2c; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .vc-sub { width: 100%; margin-top: 33px; padding: 0 20px; text-align: center; font-size: 15px; line-height: 17px; color: #fff; }
+  .vc-sub:empty { display: none; }
+  .vc-sub-item { transition: opacity .3s; }
+  .vc-sub-item + .vc-sub-item { margin-top: 10px; }
+  .vc-sub-item.out { opacity: 0; }
+  .vc-spin { display: inline-block; width: 14px; height: 14px; margin-top: 3px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: vcSpin .8s linear infinite; }
+  @keyframes vcSpin { to { transform: rotate(360deg); } }
   .vc-panel-name { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 13px; }
   .vc-wave { position: absolute; right: 8px; bottom: 12px; min-width: 0; height: 18px; padding: 0 2px; font-size: 10px; color: #fee500; display: none; }
   .vc-wave.on { display: inline-flex; }
@@ -1817,6 +1824,7 @@
       </div>
       <div class="vc-panel">
         <div id="vc-friend-avatar" class="vc-avatar"></div>
+        <div id="vc-sub" class="vc-sub"></div>
         <div id="vc-friend-name" class="vc-panel-name"></div>
         <span id="vc-wave-friend" class="icon vc-wave" data-icon="call-wave">波形</span>
       </div>
@@ -6763,6 +6771,7 @@
 
   const CALL_DONE_MS = 1200; // 用户停下后连续 1.2 秒没有新的声音才算说完
   const CALL_VAD_MS = 600;   // 腾讯识别的断句静音阈值；断句后再等 600ms，合计 1.2 秒
+  const CALL_VOLUME = 1.5;        // 通话里对方声音的音量倍数
   const CALL_NOISE_RMS = 0.01;    // 麦克风音量超过它算“那边有动静”（低于说话的 0.02），要实测调
   const CALL_NOISE_MIN_MS = 500;  // 一段沉默里动静累计超过 0.5 秒才算“能听到动静”
   const CALL_BACKCHANNEL = /^[嗯对哦啊哈呵是好응네어예음아]{1,4}$/; // 对方说话时的附和词：不打断、不存
@@ -6788,6 +6797,7 @@
     applyImageStyle(document.getElementById('vc-me-avatar'), prof.profile.avatar);
     document.getElementById('vc-timer').textContent = '0:00';
     document.getElementById('vc-debug-log').textContent = '';
+    document.getElementById('vc-sub').textContent = '';
     document.getElementById('page-voice-call').classList.remove('live');
     setCallWave('me', false);
     setCallWave('friend', false);
@@ -6797,6 +6807,15 @@
     try {
       c.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (c.audioCtx.resume) c.audioCtx.resume();
+      // 对方声音放大 1.5 倍，后面接一个限幅器，防止峰值爆音
+      const gain = c.audioCtx.createGain();
+      gain.gain.value = CALL_VOLUME;
+      const limiter = c.audioCtx.createDynamicsCompressor();
+      limiter.threshold.value = -2; limiter.knee.value = 0; limiter.ratio.value = 20;
+      limiter.attack.value = 0.002; limiter.release.value = 0.1;
+      gain.connect(limiter);
+      limiter.connect(c.audioCtx.destination);
+      c.out = gain;
     } catch (e) {
       callLog(c, '当前浏览器不支持音频');
     }
@@ -7006,9 +7025,20 @@
     return new Promise(resolve => {
       const p = c.playing = { s, startAt: Date.now(), dur: s.buffer ? s.buffer.duration * 1000 : Math.max(800, s.text.length * 200) };
       let src = null, timer = null;
+      // 字幕（只有韩语角色）：韩语按播放进度逐字出现
+      const sub = c.isKorean ? addCallSub() : null;
+      const chars = Array.from(s.text);
+      const typer = sub && setInterval(() => {
+        sub.firstChild.textContent = chars.slice(0, Math.ceil(chars.length * Math.min(1, (Date.now() - p.startAt) / p.dur))).join('');
+      }, 50);
       const finish = () => {
         if (c.playing === p) c.playing = null;
         setCallWave('friend', false);
+        if (sub) {
+          clearInterval(typer);
+          if (s.line.cut) sub.lastChild.remove(); // 被打断的句子没说完，不出译文
+          else showCallSubZh(c, s, sub);
+        }
         resolve();
       };
       p.stop = () => {
@@ -7019,13 +7049,39 @@
       if (s.buffer) {
         src = c.audioCtx.createBufferSource();
         src.buffer = s.buffer;
-        src.connect(c.audioCtx.destination);
+        src.connect(c.out || c.audioCtx.destination);
         src.onended = finish;
         src.start();
       } else {
         timer = setTimeout(finish, p.dur);
       }
     });
+  }
+
+  // 字幕最多显示 2 句，第 3 句出现时最旧的淡出
+  function addCallSub() {
+    const box = document.getElementById('vc-sub');
+    const el = document.createElement('div');
+    el.className = 'vc-sub-item';
+    el.innerHTML = '<div></div><div></div>';
+    box.appendChild(el);
+    const shown = [...box.children].filter(x => !x.classList.contains('out'));
+    if (shown.length > 2) {
+      shown[0].classList.add('out');
+      setTimeout(() => shown[0].remove(), 300);
+    }
+    return el;
+  }
+
+  // 这句播完后才转圈，再出中文译文：转圈时长按句子长短，约 0.4–1.2 秒，带随机
+  function showCallSubZh(c, s, sub) {
+    sub.firstChild.textContent = s.text;
+    const ms = Math.round(Math.min(1200, Math.max(400, (300 + Array.from(s.text).length * 45) * randBetween(0.8, 1.2))));
+    sub.lastChild.innerHTML = '<span class="vc-spin"></span>';
+    setTimeout(() => {
+      sub.lastChild.textContent = s.zh;
+      if (voiceCall === c) callLog(c, s.zh ? `第${s.n}句 译文出现（转圈 ${fmtSec(ms)}）` : `第${s.n}句 没有译文`);
+    }, ms);
   }
 
   // 停掉当前这一轮：正在说的那句按播放进度截断，没说出口的句子全部丢掉
