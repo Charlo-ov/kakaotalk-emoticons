@@ -178,6 +178,9 @@
     padding: 0 10px; font-size: 13px;
   }
   .msg-voice-time { color: #111; font-size: 13px; }
+  /* 通话记录气泡 */
+  .msg-bubble-call { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .msg-call-sub { font-size: 12px; color: #555; }
   /* 语音条转文字气泡容器与转文字气泡 */
   .msg-voice-wrap-me { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 75%; }
   .msg-voice-wrap-other { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 75%; }
@@ -286,6 +289,68 @@
     padding: 12px 14px 16px; border-top: 1px solid #f0f0f0;
     font-size: 14px; color: #111; cursor: pointer;
   }
+
+  /* 拨打通话底部弹窗（浅灰底 + 白色圆角卡片） */
+  .call-sheet-mask { position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: none; z-index: 38; }
+  .call-sheet-mask.active { display: block; }
+  .call-sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px 48px;
+    background: #f5f5f5; color: #111; border-radius: 20px 20px 0 0;
+  }
+  .call-sheet-title { text-align: center; font-size: 15px; font-weight: bold; padding: 10px 0 14px; }
+  .call-sheet-card {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px;
+    background: #fff; border-radius: 12px; font-size: 15px; cursor: pointer;
+  }
+  .call-sheet-card .icon { width: 38px; height: 38px; border: none; border-radius: 12px; background: #e4f6e9; color: #22a447; font-size: 11px; }
+  .call-sheet-sub { font-size: 13px; color: #888; margin-top: 2px; }
+  .chat-plus-action-row + .chat-plus-action-row { border-top: none; padding-top: 0; }
+
+  /* 语音通话页：连接中（.live 前）/ 通话中（.live） */
+  #page-voice-call { z-index: 40; background: #111; padding: 0 0 26px; justify-content: flex-start; }
+  #page-voice-call.live { background: #1c1c1e; }
+  #page-voice-call.live .vc-wait-only, #page-voice-call:not(.live) .vc-live-only { display: none; }
+  .vc-top { display: flex; align-items: center; height: 52px; padding: 0 12px; flex-shrink: 0; }
+  .vc-top-right { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+  .vc-top-btn { width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: #48484a; color: #fff; font-size: 10px; }
+  .vc-title { font-size: 15px; font-weight: bold; }
+  .vc-count { margin-left: 4px; }
+  .vc-timer { font-size: 11px; color: #8e8e93; margin-top: 1px; }
+  .vc-wait-card {
+    flex: 1; margin: 4px 8px 0; background: #222; border-radius: 14px;
+    display: flex; flex-direction: column; align-items: center; padding-top: 84px;
+  }
+  .vc-wait-name { font-size: 20px; font-weight: bold; }
+  .vc-wait-status { font-size: 13px; color: #aaa; margin-top: 6px; }
+  .vc-dots { display: flex; align-items: center; gap: 7px; height: 10px; margin-top: 18px; }
+  .vc-dots i { width: 10px; height: 10px; border-radius: 50%; background: #fee500; animation: vcDot 1.2s infinite ease-in-out; }
+  .vc-dots i:nth-child(2) { animation-delay: -0.8s; }
+  .vc-dots i:nth-child(3) { animation-delay: -0.4s; }
+  @keyframes vcDot { 0%, 45%, 100% { transform: scale(0.5); opacity: 0.45; } 15%, 30% { transform: scale(1); opacity: 1; } }
+  .vc-avatar { width: 56px; height: 56px; border-radius: 22px; background: #555 center / cover no-repeat; flex-shrink: 0; }
+  .vc-wait-card .vc-avatar { width: 64px; height: 64px; border-radius: 25px; margin-top: 40px; }
+  .vc-panels { flex: 1; display: flex; flex-direction: column; gap: 7px; min-height: 0; margin-top: 4px; }
+  .vc-panel { flex: 1; position: relative; background: #2a2a2c; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+  .vc-panel-name { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 13px; }
+  .vc-wave { position: absolute; right: 8px; bottom: 12px; min-width: 0; height: 18px; padding: 0 2px; font-size: 10px; color: #fee500; display: none; }
+  .vc-wave.on { display: inline-flex; }
+  .vc-bottom { display: flex; justify-content: space-between; align-items: center; padding: 0 33px; margin-top: 52px; flex-shrink: 0; }
+  #page-voice-call.live .vc-bottom { margin-top: 15px; }
+  .vc-btn { width: 46px; height: 46px; padding: 0; border: none; border-radius: 50%; background: #3a3a3c; color: #fff; font-size: 10px; }
+  .vc-btn.on { background: #e5e5ea; color: #111; }
+  .vc-btn.vc-hangup { background: #f2553c; }
+  #page-voice-call:not(.live) [data-icon="call-camera"] { color: #777; }
+  .vc-debug {
+    position: absolute; left: 8px; right: 8px; top: 56px; z-index: 2; padding: 6px 8px;
+    background: rgba(0,0,0,0.78); border-radius: 8px; color: #ddd; font: 10px/1.45 monospace;
+  }
+  .vc-debug-bar { display: flex; gap: 10px; color: #fee500; }
+  .vc-debug-bar span { cursor: pointer; }
+  .vc-debug-bar span:first-child { flex: 1; cursor: default; }
+  #vc-debug-log { max-height: 30vh; overflow-y: auto; white-space: pre-wrap; margin: 4px 0 0; font: inherit; }
+  .vc-debug-open, .vc-debug.collapsed > :not(.vc-debug-open) { display: none; }
+  .vc-debug.collapsed { left: auto; padding: 4px 8px; }
+  .vc-debug.collapsed .vc-debug-open { display: inline; cursor: pointer; }
 
   .chat-album-all-mask {
     position: absolute; inset: 0; background: rgba(0,0,0,0.45);
@@ -1622,6 +1687,10 @@
           <span class="icon" data-icon="photo">照片</span>
           <span>照片</span>
         </div>
+        <div class="chat-plus-action-row" onclick="onChatCallRowClick()">
+          <span class="icon" data-icon="call">通话</span>
+          <span>通话</span>
+        </div>
       </div>
     </div>
 
@@ -1689,6 +1758,75 @@
           <span class="icon" data-icon="voice-send" onclick="onVoiceSendClick()">发送</span>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 21-C. 拨打通话底部弹窗（聊天室加号面板“通话”、好友主页“通话”共用） -->
+  <div id="call-sheet-mask" class="call-sheet-mask" onclick="closeCallSheet()">
+    <div class="call-sheet" onclick="event.stopPropagation()">
+      <div class="sheet-handle"></div>
+      <div class="call-sheet-title">拨打通话</div>
+      <div class="call-sheet-card" onclick="onSheetVoiceCallClick()">
+        <span class="icon" data-icon="call-voice">语音</span>
+        <div><div>语音通话</div><div class="call-sheet-sub">记录重要瞬间的通话录音</div></div>
+      </div>
+      <div class="call-sheet-card" onclick="onVideoCallClick()">
+        <span class="icon" data-icon="call-video">视频</span>
+        <div>视频通话</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 21-D. 语音通话页（连接中 / 通话中，仅 1v1） -->
+  <div id="page-voice-call" class="subpage">
+    <div class="vc-top">
+      <div class="vc-live-only">
+        <div class="vc-title"><span id="vc-title-name"></span><span class="vc-count">2</span></div>
+        <div id="vc-timer" class="vc-timer">0:00</div>
+      </div>
+      <div class="vc-top-right">
+        <span class="icon vc-wait-only" data-icon="call-more">⋯</span>
+        <span class="icon vc-wait-only" data-icon="call-minimize">最小化</span>
+        <span class="icon vc-top-btn vc-live-only" data-icon="call-settings">设置</span>
+        <span class="icon vc-top-btn vc-live-only" data-icon="call-invite">邀请</span>
+        <span class="icon vc-top-btn vc-live-only" data-icon="call-fold">∨</span>
+      </div>
+    </div>
+    <!-- 测试阶段的调试面板（默认显示，可收起） -->
+    <div id="vc-debug" class="vc-debug">
+      <div class="vc-debug-bar">
+        <span id="vc-debug-state"></span>
+        <span onclick="copyCallLog()">复制日志</span>
+        <span onclick="toggleCallDebug()">收起</span>
+      </div>
+      <pre id="vc-debug-log"></pre>
+      <span class="vc-debug-open" onclick="toggleCallDebug()">调试</span>
+    </div>
+    <div class="vc-wait-card vc-wait-only">
+      <div id="vc-wait-name" class="vc-wait-name"></div>
+      <div class="vc-wait-status">连接中</div>
+      <div class="vc-dots"><i></i><i></i><i></i></div>
+      <div id="vc-wait-avatar" class="vc-avatar"></div>
+    </div>
+    <!-- 上：用户自己；下：对方（两块都在底部居中显示名字）。谁在出声，谁的卡片右下角亮黄色波形 -->
+    <div class="vc-panels vc-live-only">
+      <div class="vc-panel">
+        <div id="vc-me-avatar" class="vc-avatar"></div>
+        <div id="vc-me-name" class="vc-panel-name"></div>
+        <span id="vc-wave-me" class="icon vc-wave" data-icon="call-wave">波形</span>
+      </div>
+      <div class="vc-panel">
+        <div id="vc-friend-avatar" class="vc-avatar"></div>
+        <div id="vc-friend-name" class="vc-panel-name"></div>
+        <span id="vc-wave-friend" class="icon vc-wave" data-icon="call-wave">波形</span>
+      </div>
+    </div>
+    <div class="vc-bottom">
+      <span class="icon vc-btn" data-icon="call-effect">效果</span>
+      <span id="vc-btn-mic" class="icon vc-btn" data-icon="call-mic" onclick="toggleCallMute()">麦克风</span>
+      <span class="icon vc-btn vc-hangup" data-icon="call-hangup" onclick="hangUpVoiceCall()">挂断</span>
+      <span id="vc-btn-speaker" class="icon vc-btn" data-icon="call-speaker" onclick="toggleCallSpeaker()">免提</span>
+      <span class="icon vc-btn" data-icon="call-camera">摄像头</span>
     </div>
   </div>
 
@@ -1911,6 +2049,7 @@
     if (lastMsg.type === 'video') return '视频';
     if (lastMsg.type === 'voice') return '语音消息';
     if (lastMsg.type === 'sticker') return '表情符号';
+    if (lastMsg.type === 'call') return '语音通话';
     return (lastMsg.text || '').replace(/\s+/g, ' ').trim();
   }
 
@@ -3470,7 +3609,7 @@
   }
 
   // 构造 wss://asr.cloud.tencent.com/asr/v2/<appid>?... 带签名URL（除signature外参数字典序排序后参与HMAC-SHA1）
-  function buildAsrUrl(cfg, voiceId) {
+  function buildAsrUrl(cfg, voiceId, extra) {
     const now = Math.floor(Date.now() / 1000);
     const p = {
       secretid: cfg.secretId,
@@ -3480,7 +3619,8 @@
       engine_model_type: cfg.engine,
       voice_id: voiceId,
       voice_format: '1', // 16kHz/16bit/单声道 PCM
-      needvad: '1'
+      needvad: '1',
+      ...extra
     };
     const keys = Object.keys(p).sort();
     const origin = 'asr.cloud.tencent.com/asr/v2/' + cfg.appid + '?' + keys.map(k => k + '=' + p[k]).join('&');
@@ -4119,20 +4259,12 @@
     return 'zh';
   }
 
-  async function synthesizeGptsovitsAudio(voiceCfg, text, textLang) {
-    const refPath = cleanVoicePathInput(voiceCfg && voiceCfg.refAudioPath);
-    if (!refPath) {
-      throw new Error('请先填写参考音频路径 (ref_audio_path)');
-    }
-    const cleanText = String(text || '').trim();
-    if (!cleanText) {
-      throw new Error('合成文本不能为空');
-    }
+  // 若该音色绑定了独立模型权重且与当前已加载不同，先通过 API 切换
+  async function ensureGptsovitsWeights(voiceCfg) {
     const baseUrl = getGptsovitsBaseUrl();
     const gptPath = cleanVoicePathInput(voiceCfg.gptWeightsPath);
     const sovitsPath = cleanVoicePathInput(voiceCfg.sovitsWeightsPath);
 
-    // 若该音色绑定了独立模型权重且与当前已加载不同，则先通过 API 动态切换权重
     if (gptPath && gptPath !== lastLoadedGptWeights) {
       const gptRes = await fetch(baseUrl + '/set_gpt_weights?weights_path=' + encodeURIComponent(gptPath));
       if (!gptRes.ok) {
@@ -4149,6 +4281,19 @@
       }
       lastLoadedSovitsWeights = sovitsPath;
     }
+  }
+
+  async function synthesizeGptsovitsAudio(voiceCfg, text, textLang) {
+    const refPath = cleanVoicePathInput(voiceCfg && voiceCfg.refAudioPath);
+    if (!refPath) {
+      throw new Error('请先填写参考音频路径 (ref_audio_path)');
+    }
+    const cleanText = String(text || '').trim();
+    if (!cleanText) {
+      throw new Error('合成文本不能为空');
+    }
+    const baseUrl = getGptsovitsBaseUrl();
+    await ensureGptsovitsWeights(voiceCfg);
 
     const query = [
       'text=' + encodeURIComponent(cleanText),
@@ -5021,9 +5166,9 @@
     contextMenuTargetMsg = msg;
     const isVoice = (msg.type === 'voice') && (!msg.recalled);
     const isMedia = (msg.type === 'image' || msg.type === 'video');
-    const isText = !isVoice && !isMedia && msg.type !== 'sticker' && !msg.recalled;
+    const isText = !isVoice && !isMedia && msg.type !== 'sticker' && msg.type !== 'call' && !msg.recalled;
     const withinFiveMin = (Date.now() - msg.time) <= (5 * 60 * 1000);
-    const canRecall = (msg.sender === 'me') && (!msg.recalled) && withinFiveMin;
+    const canRecall = (msg.sender === 'me') && (!msg.recalled) && msg.type !== 'call' && withinFiveMin;
 
     // 文本消息（无论是否有译文、无论发送方）：显示“翻译”或“收起翻译”
     document.getElementById('msg-action-translate-row').style.display = (isText && !msg.translated) ? 'block' : 'none';
@@ -5281,6 +5426,24 @@
 
         bubble.appendChild(playBtn);
         bubble.appendChild(timeSpan);
+      } else if (msg.type === 'call') {
+        // 通话记录气泡：点击重新拨打
+        bubble = document.createElement('div');
+        bubble.className = (isMe ? 'msg-bubble-me' : 'msg-bubble-other') + ' msg-bubble-call';
+        bubble.innerHTML = '<span class="icon" data-icon="call">通话</span><div><div>语音通话</div><div class="msg-call-sub"></div></div>';
+        bubble.querySelector('.msg-call-sub').textContent = msg.canceled ? '已取消' : '通话时间 ' + formatCallDuration(msg.duration);
+        bubble.onclick = (e) => {
+          e.stopPropagation();
+          if (msgLongPressTriggered) {
+            msgLongPressTriggered = false;
+            return;
+          }
+          if (isMsgDeleteSelectMode) {
+            toggleMsgDeleteSelect(msg.id);
+            return;
+          }
+          startVoiceCall(friend);
+        };
       } else if (msg.type === 'sticker') {
         bubble = document.createElement('div');
         bubble.className = 'msg-bubble-sticker';
@@ -6561,8 +6724,655 @@
   }
 
   // ===== 预留入口 =====
-  function onCallClick() {}
+  // ===== 语音通话（第一步：页面与流程；识别/回复/合成的语音循环在第二步接入） =====
+  let callSheetFriend = null;
+  let voiceCall = null; // 当前通话的全部状态（见 startVoiceCall）
+
+  function openCallSheet(friend) {
+    if (!friend) return;
+    callSheetFriend = friend;
+    document.getElementById('call-sheet-mask').classList.add('active');
+  }
+
+  function closeCallSheet() {
+    document.getElementById('call-sheet-mask').classList.remove('active');
+  }
+
+  function onCallClick() {
+    openCallSheet(friendsList[activeFriendIndex]);
+  }
+
+  function onChatCallRowClick() {
+    const room = chatroomsList[activeChatroomIndex];
+    dismissChatBottomPanels();
+    openCallSheet(room && friendsList.find(f => f.id === room.friendId));
+  }
+
+  function onSheetVoiceCallClick() {
+    closeCallSheet();
+    startVoiceCall(callSheetFriend);
+  }
+
   function onVideoCallClick() {}
+
+  function formatCallDuration(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const ss = String(s % 60).padStart(2, '0');
+    return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${ss}` : `${Math.floor(s / 60)}:${ss}`;
+  }
+
+  const CALL_DONE_MS = 1200; // 用户停下后连续 1.2 秒没有新的声音才算说完
+  const CALL_VAD_MS = 600;   // 腾讯识别的断句静音阈值；断句后再等 600ms，合计 1.2 秒
+  const CALL_NOISE_RMS = 0.01;    // 麦克风音量超过它算“那边有动静”（低于说话的 0.02），要实测调
+  const CALL_NOISE_MIN_MS = 500;  // 一段沉默里动静累计超过 0.5 秒才算“能听到动静”
+  const CALL_BACKCHANNEL = /^[嗯对哦啊哈呵是好응네어예음아]{1,4}$/; // 对方说话时的附和词：不打断、不存
+  const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+  const randBetween = (a, b) => a + Math.random() * (b - a);
+  const fmtSec = ms => (ms / 1000).toFixed(2) + 's';
+
+  function startVoiceCall(friend) {
+    if (!friend || voiceCall) return;
+    stopActiveMsgVoicePlayback();
+    const prof = getEffectiveProfileForFriend(friend);
+    const name = getFriendDisplayName(friend);
+    const c = voiceCall = {
+      friend, room: chatroomsList.find(r => r.friendId === friend.id),
+      isKorean: !!(friend.persona && friend.persona.language === '韩语'),
+      dialAt: Date.now(), live: false, startAt: 0, muted: false, speaker: false,
+      lines: [], buffer: [], log: [], turn: null, playing: null, userSpeaking: false,
+      silenceCount: 0, silenceDue: Infinity, silenceSince: 0, silenceFrom: 0, noiseMs: 0, micRms: 0
+    };
+    ['vc-wait-name', 'vc-title-name', 'vc-friend-name'].forEach(id => { document.getElementById(id).textContent = name; });
+    ['vc-wait-avatar', 'vc-friend-avatar'].forEach(id => applyImageStyle(document.getElementById(id), friend.profile.avatar));
+    document.getElementById('vc-me-name').textContent = prof.profile.name;
+    applyImageStyle(document.getElementById('vc-me-avatar'), prof.profile.avatar);
+    document.getElementById('vc-timer').textContent = '0:00';
+    document.getElementById('vc-debug-log').textContent = '';
+    document.getElementById('page-voice-call').classList.remove('live');
+    setCallWave('me', false);
+    setCallWave('friend', false);
+    syncCallButtons();
+    openSubpage('page-voice-call');
+    // 在点击手势内创建音频上下文（手机浏览器要求），播放与收音共用
+    try {
+      c.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (c.audioCtx.resume) c.audioCtx.resume();
+    } catch (e) {
+      callLog(c, '当前浏览器不支持音频');
+    }
+    callLog(c, '拨号');
+    preloadCallVoice(c);
+    startCallTurn(c, 'open'); // 响铃期间就生成并合成接通后的第一句
+    // 先固定为几秒后自动接通（接不接电话以后和日程主动回复系统一起做）
+    c.connectTimer = setTimeout(() => connectVoiceCall(c), randBetween(3000, 5000));
+    c.tick = setInterval(() => callTick(c), 250);
+  }
+
+  function connectVoiceCall(c) {
+    if (voiceCall !== c) return;
+    c.live = true;
+    c.startAt = Date.now();
+    document.getElementById('page-voice-call').classList.add('live');
+    callLog(c, '接通');
+    startCallAsr(c);
+    if (!c.turn) enterCallIdle(c);
+  }
+
+  function hangUpVoiceCall() {
+    endVoiceCall('me');
+  }
+
+  // 结束通话：连接中结束记为“已取消”；通话原话（不含附和）随通话记录存进聊天室
+  function endVoiceCall(by) {
+    const c = voiceCall;
+    if (!c) return;
+    if (c.turn) stopCallTurn(c, by === 'me' ? '你挂断了电话' : '通话结束');
+    voiceCall = null;
+    clearTimeout(c.connectTimer);
+    clearTimeout(c.commitTimer);
+    clearInterval(c.tick);
+    try { if (c.ws) { c.ws.onclose = null; c.ws.close(); } } catch (e) {}
+    try {
+      if (c.mic) {
+        c.mic.proc.onaudioprocess = null;
+        c.mic.src.disconnect();
+        c.mic.proc.disconnect();
+        c.mic.stream.getTracks().forEach(t => t.stop());
+      }
+    } catch (e) {}
+    try { if (c.audioCtx) c.audioCtx.close(); } catch (e) {}
+    setCallWave('me', false);
+    setCallWave('friend', false);
+    // 对方挂断：先显示“通话结束”约 1.5 秒再关闭
+    if (by === 'friend') {
+      document.getElementById('vc-timer').textContent = '通话结束';
+      setTimeout(() => { if (!voiceCall) closeSubpage('page-voice-call'); }, 1500);
+    } else {
+      closeSubpage('page-voice-call');
+    }
+    if (!c.room) return;
+    const now = Date.now();
+    appendMessagesToChatroom(c.room, {
+      id: 'm_' + now + '_' + (++msgIdSeq), sender: 'me', type: 'call', text: '', time: now,
+      canceled: !c.live, duration: c.live ? Math.round((now - c.startAt) / 1000) : 0,
+      endedBy: by, startAt: c.startAt, lines: c.lines
+    });
+  }
+
+  function callSecNow(c) {
+    return c.live ? Math.round((Date.now() - c.startAt) / 1000) : 0;
+  }
+
+  function callTick(c) {
+    if (voiceCall !== c) return;
+    const now = Date.now();
+    if (c.live) document.getElementById('vc-timer').textContent = formatCallDuration((now - c.startAt) / 1000);
+    if (c.live && !c.turn && !c.userSpeaking && !c.commitTimer && now >= c.silenceDue) triggerCallSilence(c);
+    let st = c.status || '';
+    if (!c.live) st = '响铃中' + (c.turn ? ' · ' + st : '');
+    else if (c.userSpeaking) st = '听你说话中';
+    else if (c.commitTimer) st = `等待确认说完（${((now - c.lastVoiceAt) / 1000).toFixed(1)}/1.2s）`;
+    else if (!c.turn) st = `沉默计时 ${((now - c.silenceFrom) / 1000).toFixed(1)}/${((c.silenceDue - c.silenceFrom) / 1000).toFixed(1)}s`
+      + ` · 麦克风 ${c.micRms.toFixed(3)} · 动静 ${(c.noiseMs / 1000).toFixed(1)}s`;
+    document.getElementById('vc-debug-state').textContent = (c.muted ? '[静音] ' : '') + st;
+  }
+
+  // 进入空闲：开始沉默计时。第一次 20–30 秒；之后由 AI 用 [等 N] 自己定（限 5–300 秒，没写按 15 秒），不限次数
+  function enterCallIdle(c, wait) {
+    const now = Date.now();
+    c.turn = null;
+    if (c.silenceCount === 0) {
+      c.silenceSince = now;
+      wait = randBetween(20, 30);
+    } else {
+      if (!wait) callLog(c, 'AI 没写 [等 N]，按 15s');
+      wait = Math.min(300, Math.max(5, wait || 15));
+      callLog(c, `下次沉默触发：${wait}s 后`);
+    }
+    c.silenceFrom = now;
+    c.noiseMs = 0;
+    c.silenceDue = now + wait * 1000;
+  }
+
+  function triggerCallSilence(c) {
+    c.silenceCount++;
+    const n = Math.round((Date.now() - c.silenceSince) / 1000);
+    const noise = c.noiseMs >= CALL_NOISE_MIN_MS;
+    c.lines.push({ t: callSecNow(c), who: 'sys', silent: n, noise });
+    callLog(c, `沉默触发（第 ${c.silenceCount} 次，你已 ${n}s 没说话，${noise ? '有动静' : '没有声音'} ${(c.noiseMs / 1000).toFixed(1)}s）→ 调用 API`);
+    startCallTurn(c, 'silence');
+  }
+
+  // ---- 一轮回复：流式生成 → 按行切句 → 逐句合成 → 排队播放 ----
+  async function startCallTurn(c, mode, userLine) {
+    const cfg = getActiveApiConfig();
+    if (!cfg || !cfg.url || !cfg.selectedModel) {
+      callLog(c, '未配置 AI 接口（More → API）');
+      if (c.live) enterCallIdle(c);
+      return;
+    }
+    const turn = c.turn = { mode, userLine, abort: new AbortController(), sentences: [], t0: Date.now() };
+    c.silenceDue = Infinity;
+    c.status = 'AI 生成中';
+    if (mode === 'open') callLog(c, '生成接通后的第一句 → 调用 API');
+    const { systemPrompt, userPrompt } = buildCallPrompt(c, mode);
+    playCallTurn(c, turn);
+    try {
+      await streamCallReply(cfg, systemPrompt, userPrompt, turn.abort.signal, line => onCallReplyLine(c, turn, line));
+    } catch (e) {
+      if (!turn.cancelled) callLog(c, 'AI 回复失败：' + e.message);
+    }
+    turn.done = true;
+  }
+
+  function onCallReplyLine(c, turn, raw) {
+    if (turn.cancelled) return;
+    let line = String(raw).trim();
+    if (/^\[停\]/.test(line)) { turn.pauseNext = true; line = line.replace(/^\[停\]\s*/, ''); }
+    if (!line) return;
+    if (/^\[挂断\]/.test(line)) { turn.hangup = true; return; }
+    const w = line.match(/\[等\s*(\d+)\s*(?:秒|s)?\]/);
+    if (w) { turn.wait = +w[1]; callLog(c, `AI：[等 ${w[1]}]`); line = line.replace(w[0], '').trim(); }
+    if (/\[安静\]/.test(line)) { turn.quiet = true; line = line.replace(/\[安静\]/g, '').trim(); }
+    if (!line) return;
+    const m = line.match(/^(韩|中)\s*[：:]\s*(.*)$/);
+    const tag = m ? m[1] : (/[\uac00-\ud7a3]/.test(line) ? '韩' : '中');
+    const text = (m ? m[2] : line).replace(/^\[停\]\s*/, '').trim();
+    if (!text) return;
+    if (c.isKorean && tag === '中') { // 译文只跟在上一句韩语后面，用于第三步的字幕
+      const last = turn.sentences[turn.sentences.length - 1];
+      if (last && !last.zh) last.zh = text;
+      else callLog(c, `格式不对，忽略没有韩语原文的译文行：「${text}」`);
+      return;
+    }
+    if (!turn.sentences.length) {
+      turn.firstTextAt = Date.now();
+      callLog(c, `收到首句文本（AI 用时 ${fmtSec(turn.firstTextAt - turn.t0)}）`);
+    }
+    const s = { n: turn.sentences.length + 1, text, zh: '', pauseLong: !!turn.pauseNext };
+    turn.pauseNext = false;
+    turn.sentences.push(s);
+    // 韩语一行结束就送去合成，不等译文；合成按顺序排队
+    c.synthChain = s.ready = (c.synthChain || Promise.resolve()).then(async () => {
+      if (turn.cancelled || voiceCall !== c) return;
+      const t = Date.now();
+      callLog(c, `第${s.n}句 送合成：「${s.text}」`);
+      try {
+        const { blob } = await synthesizeFriendVoice(c.friend, s.text);
+        s.buffer = await c.audioCtx.decodeAudioData(await blob.arrayBuffer());
+        callLog(c, `第${s.n}句 合成完成（用时 ${fmtSec(Date.now() - t)}，音频 ${s.buffer.duration.toFixed(1)}s）`);
+      } catch (e) {
+        callLog(c, `第${s.n}句 合成失败：${e.message}（按字数静音代替）`);
+      }
+    });
+  }
+
+  async function playCallTurn(c, turn) {
+    for (let i = 0; !turn.cancelled; i++) {
+      while (!turn.sentences[i] && !turn.done && !turn.cancelled) await sleepMs(50);
+      const s = turn.sentences[i];
+      if (!s || turn.cancelled) break;
+      // 停顿：AI 只标哪里停（[停]），程序决定停多久；实际停顿 = max(计划停顿, 下一句合成完)
+      const pause = s.pauseLong ? randBetween(800, 1500) : (i === 0 ? 0 : randBetween(250, 500));
+      c.status = pause ? `句间停顿 ${(pause / 1000).toFixed(1)}s（第${s.n}句）` : `合成第${s.n}句`;
+      await Promise.all([sleepMs(pause), s.ready]);
+      while (!c.live && !turn.cancelled) await sleepMs(50); // 响铃中先备好，接通再说
+      if (turn.cancelled) return;
+      await playCallSentence(c, turn, s);
+    }
+    if (turn.cancelled || voiceCall !== c) return;
+    if (turn.hangup) {
+      callLog(c, '对方挂断电话');
+      await sleepMs(randBetween(500, 1000));
+      if (voiceCall === c && c.turn === turn) endVoiceCall('friend');
+      return;
+    }
+    if (turn.quiet && !turn.sentences.length) callLog(c, '对方选择安静');
+    if (c.turn === turn) enterCallIdle(c, turn.wait);
+  }
+
+  function playCallSentence(c, turn, s) {
+    const first = !turn.spoken;
+    turn.spoken = true;
+    s.line = { t: callSecNow(c), who: 'other', text: s.text };
+    c.lines.push(s.line);
+    c.status = `播放第${s.n}句`;
+    callLog(c, `第${s.n}句 开始播放`);
+    if (first && turn.userLine) {
+      const now = Date.now();
+      callLog(c, `小结：你说完 → 对方开口 = ${fmtSec(now - c.lastVoiceAt)}（判定 ${fmtSec(turn.t0 - c.lastVoiceAt)} + AI ${fmtSec(turn.firstTextAt - turn.t0)} + 合成/等待 ${fmtSec(now - turn.firstTextAt)}）`);
+    }
+    setCallWave('friend', true);
+    return new Promise(resolve => {
+      const p = c.playing = { s, startAt: Date.now(), dur: s.buffer ? s.buffer.duration * 1000 : Math.max(800, s.text.length * 200) };
+      let src = null, timer = null;
+      const finish = () => {
+        if (c.playing === p) c.playing = null;
+        setCallWave('friend', false);
+        resolve();
+      };
+      p.stop = () => {
+        if (src) { src.onended = null; try { src.stop(); } catch (e) {} }
+        clearTimeout(timer);
+        finish();
+      };
+      if (s.buffer) {
+        src = c.audioCtx.createBufferSource();
+        src.buffer = s.buffer;
+        src.connect(c.audioCtx.destination);
+        src.onended = finish;
+        src.start();
+      } else {
+        timer = setTimeout(finish, p.dur);
+      }
+    });
+  }
+
+  // 停掉当前这一轮：正在说的那句按播放进度截断，没说出口的句子全部丢掉
+  function stopCallTurn(c, why) {
+    const turn = c.turn;
+    turn.cancelled = true;
+    turn.abort.abort();
+    const dropped = turn.sentences.filter(x => !x.line).length;
+    const p = c.playing;
+    if (p) {
+      const frac = (Date.now() - p.startAt) / p.dur;
+      if (frac < 0.95) {
+        p.s.line.text = p.s.text.slice(0, Math.max(1, Math.round(p.s.text.length * frac)));
+        p.s.line.cut = true;
+      }
+      p.stop();
+    }
+    callLog(c, why + (dropped ? `，丢弃没说出口的 ${dropped} 句` : ''));
+    c.turn = null;
+  }
+
+  // AI 还没出声时用户又开口：作废这次请求，把刚才那句放回去，等说完一起重新请求
+  function abortCallThinking(c) {
+    const ul = c.turn.userLine;
+    stopCallTurn(c, '你又开口了 → 作废这次请求');
+    if (ul && c.lines.includes(ul)) {
+      c.lines.splice(c.lines.indexOf(ul), 1);
+      c.buffer.unshift(ul.text);
+    }
+  }
+
+  // ---- 识别：边说边出结果；句末后等满 1.2 秒静音才算说完 ----
+  function startCallAsr(c) {
+    if (!/^\d+$/.test(asrConfig.appid) || !asrConfig.secretId || !asrConfig.secretKey) {
+      callLog(c, '未配置语音识别（More → 语音识别），听不到你说话');
+      return;
+    }
+    let ws;
+    try {
+      ws = c.ws = new WebSocket(buildAsrUrl(asrConfig, 'call-' + Date.now(), { vad_silence_time: String(CALL_VAD_MS) }));
+    } catch (e) {
+      callLog(c, '识别连接失败：' + e.message);
+      return;
+    }
+    ws.onopen = () => {
+      callLog(c, '识别已连接');
+      if (!c.mic) startCallMic(c);
+    };
+    ws.onmessage = (ev) => {
+      let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (d.code !== 0) { callLog(c, '识别错误 code=' + d.code + '：' + (ASR_ERR_HINT[d.code] || d.message || '')); return; }
+      if (d.result && voiceCall === c && !c.muted) onCallAsrResult(c, d.result.voice_text_str || '', d.result.slice_type === 2);
+    };
+    ws.onclose = () => {
+      if (voiceCall !== c || c.ws !== ws) return;
+      callLog(c, '识别连接断开，重连');
+      setTimeout(() => { if (voiceCall === c) startCallAsr(c); }, 500);
+    };
+  }
+
+  async function startCallMic(c) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      if (voiceCall !== c) { stream.getTracks().forEach(t => t.stop()); return; }
+      const ctx = c.audioCtx;
+      const src = ctx.createMediaStreamSource(stream);
+      const proc = ctx.createScriptProcessor(4096, 1, 1);
+      const mute = ctx.createGain();
+      mute.gain.value = 0; // 只驱动处理链，不外放自己的声音
+      proc.onaudioprocess = (e) => {
+        const f32 = e.inputBuffer.getChannelData(0);
+        let sum = 0;
+        for (let i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
+        const rms = c.muted ? 0 : Math.sqrt(sum / f32.length);
+        c.micRms = rms;
+        setCallWave('me', rms > 0.02);
+        if (!c.turn && rms > CALL_NOISE_RMS) c.noiseMs += f32.length / ctx.sampleRate * 1000; // 沉默期间那边的动静
+        const pcm = asrTo16kPcm(f32, ctx.sampleRate);
+        if (c.muted) pcm.fill(0); // 静音时发空白音频，保持识别连接
+        if (c.ws && c.ws.readyState === 1) c.ws.send(pcm.buffer);
+      };
+      src.connect(proc);
+      proc.connect(mute);
+      mute.connect(ctx.destination);
+      c.mic = { stream, src, proc };
+    } catch (e) {
+      callLog(c, '无法使用麦克风：' + e.message + (window.isSecureContext ? '' : '（需要 https 或 localhost）'));
+    }
+  }
+
+  function onCallAsrResult(c, text, final) {
+    const clean = text.replace(/[\s，。！？、,.!?~…]/g, '');
+    if (clean) {
+      if (c.turn && CALL_BACKCHANNEL.test(clean)) {
+        if (final) callLog(c, `你开口：「${text}」→ 附和，不打断`);
+        return;
+      }
+      if (!c.userSpeaking) {
+        c.userSpeaking = true;
+        c.silenceCount = 0;
+        c.silenceDue = Infinity;
+        if (!c.buffer.length) c.utterAt = callSecNow(c);
+        callLog(c, '你开始说话');
+      }
+      clearTimeout(c.commitTimer);
+      c.commitTimer = null;
+      if (c.turn) {
+        if (c.turn.spoken) stopCallTurn(c, `你开口：「${text}」→ 打断`);
+        else abortCallThinking(c);
+      }
+    }
+    if (!final || !c.userSpeaking) return;
+    c.userSpeaking = false;
+    c.lastVoiceAt = Date.now() - CALL_VAD_MS;
+    if (clean) {
+      c.buffer.push(text);
+      callLog(c, `识别句末：「${text}」`);
+    }
+    if (c.buffer.length) c.commitTimer = setTimeout(() => commitCallUser(c), CALL_DONE_MS - CALL_VAD_MS);
+    else enterCallIdle(c);
+  }
+
+  function commitCallUser(c) {
+    c.commitTimer = null;
+    if (voiceCall !== c || !c.buffer.length) return;
+    const line = { t: c.utterAt || 0, who: 'me', text: c.buffer.join('') };
+    c.buffer = [];
+    c.lines.push(line);
+    callLog(c, `判定说完（静音 ${fmtSec(Date.now() - c.lastVoiceAt)}）→ 调用 API`);
+    startCallTurn(c, 'turn', line);
+  }
+
+  function preloadCallVoice(c) {
+    const cfg = c.friend.voiceId && getVoiceConfigById(c.friend.voiceId);
+    if (!cfg) {
+      callLog(c, '该好友没有分配音色，对方的话只显示在日志里（按字数静音代替）');
+      return;
+    }
+    const t = Date.now();
+    c.synthChain = ensureGptsovitsWeights(cfg).then(
+      () => callLog(c, `音色模型已就绪（${fmtSec(Date.now() - t)}）`),
+      (e) => callLog(c, '预加载音色失败：' + e.message)
+    );
+  }
+
+  // 流式请求 AI，逐行回调；接口不支持流式时按整段返回处理
+  async function streamCallReply(cfg, systemPrompt, userPrompt, signal, onLine) {
+    const cleanUrl = cfg.url.trim().replace(/\/+$/, '');
+    const endpoint = cleanUrl.endsWith('/chat/completions') ? cleanUrl : (cleanUrl + '/chat/completions');
+    const headers = { 'Content-Type': 'application/json' };
+    if (cfg.key) headers['Authorization'] = 'Bearer ' + cfg.key;
+    const res = await fetch(endpoint, {
+      method: 'POST', headers, signal,
+      body: JSON.stringify({
+        model: cfg.selectedModel, stream: true, temperature: 0.9,
+        messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }]
+      })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    let pending = '', sse = '', raw = '', isSse = false;
+    const emit = (piece) => {
+      const parts = (pending + piece).split('\n');
+      pending = parts.pop();
+      parts.forEach(onLine);
+    };
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const chunk = dec.decode(value, { stream: true });
+      raw += chunk;
+      const rows = (sse + chunk).split('\n');
+      sse = rows.pop();
+      rows.forEach(row => {
+        const m = row.match(/^data:\s*(.*)$/);
+        if (!m) return;
+        isSse = true;
+        try {
+          const d = JSON.parse(m[1]);
+          const piece = d.choices && d.choices[0] && d.choices[0].delta && d.choices[0].delta.content;
+          if (piece) emit(piece);
+        } catch (e) {}
+      });
+    }
+    if (!isSse) {
+      const d = JSON.parse(raw);
+      emit((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '');
+    }
+    if (pending.trim()) onLine(pending);
+  }
+
+  // ---- 通话提示词（docs/voice-call.md 第 7 节） ----
+  function buildCallPrompt(c, mode) {
+    const b = buildPromptBase(c.friend);
+    const P = b.partnerLabel;
+    const hist = sliceHistoryByLines(c.room ? c.room.messages : [], getRoomMemoryLimit(c.room));
+    const systemPrompt = [
+      '【你就是你】',
+      `${b.selfIdentityLead}此刻你正拿着手机，和${P}进行 KakaoTalk 一对一语音通话（是${P}打给你的，你接了起来）。`,
+      `记住：你不是任何虚构角色，也不是围着别人转的陪聊；你是自己生活里的主角，${P}只是你生活里正在和你通电话的人。`,
+      '',
+      '【你的个人资料】',
+      buildFriendPersonaText(c.friend),
+      '',
+      '【你的日程安排】',
+      b.scheduleText,
+      '',
+      `【${P}的资料】`,
+      buildUserPersonaText(b.userProf),
+      '',
+      `【你和${P}的关系】`,
+      b.relationText,
+      '',
+      '【世界与生活背景】',
+      b.worldbookText,
+      '',
+      '【真实自我的思维与边界（核心）】',
+      ...buildSelfCoreRules(P),
+      '4. 挂电话也是真实通话的一部分：话题自然聊完、你手头有事要忙、困了、或者心里真的不痛快时，你可以主动结束通话；但这只能出于你真实的状态和想法，而不是为了显得高冷。正常挂电话前要像真人一样有个自然的收尾（如“那我先挂了”“응 들어가”），只有真的生气或被惹急、或者对方一直没有反应时，才可以不收尾直接挂断。',
+      '',
+      '【活人感说话习惯（语音通话）】',
+      '1. 你是在打电话，不是在打字：每一句都是从嘴里说出来的，要像真人张嘴说话一样自然、口语化，可以有语气词（如 嗯、那个、就是、어、음、그니까）、说一半改口、重复半句、自己接自己的话；严禁书面语、严禁念稿子一样工整的长句。',
+      '2. 一口气一句：每一行只放一口气能说完的一句话（中文通常不超过十五个字左右，韩语不超过一个短意群），长的意思就拆成几行说。',
+      '3. 本轮的第一句尽量短：先用很短的一句接住（如“啊？”“真的假的”“응? 왜?”），再展开说；严禁一开口就是一长串。',
+      '4. 顺着真实状态决定说多少：大多数时候一两句就够；真有事要讲、在兴头上或在解释什么时，可以自然多说几句；严禁每轮都凑成工整对称的固定句数。',
+      `5. 话要留给对方：问了${P}问题就停下等对方回答，严禁自问自答，严禁每轮结尾都刻意反问接话。`,
+      '6. 绝对禁止机械套话：禁止长篇大论、禁止说教、禁止客服式安慰与总结套话（如“辛苦啦记得多休息”）、禁止生硬照搬资料词句。',
+      '7. 只写能念出来的内容：标点只用来表示说话的语气和停顿（，。？！）；严禁 ㅋㅋ、ㅎㅎ、^^、emoji、波浪号、省略号，严禁括号里的动作或神态描写（如“（笑）”“（叹气）”）；想笑就直接说出来（如“哈哈”“하하”）。',
+      '',
+      '【通话中的停顿与节奏】',
+      '1. 正常一句接一句说时，不需要任何标记，换气的停顿会自然出现。',
+      '2. 只有当你真的需要停下来想一想、犹豫、组织措辞，或话题突然一转时，才在那一句前面单独输出一行 [停]；严禁每句都加，绝大多数句子前面都不需要。',
+      ...(mode === 'open' ? [
+        '',
+        '【接通后的第一句】',
+        '1. 先看【历史聊天记录】的最近几条与时间：如果你们刚刚还在聊、甚至是说好要打电话的，就直接接着刚才的话题或顺口一句（如“嗯”“喂”“怎么了”“说吧”），严禁“你好”“好久不见”“今天过得怎么样”这类客套问候。',
+        '2. 如果很久没联系，或者对方是突然打过来的，就像真人接到这样的电话一样自然反应（如疑惑、意外、随口一句“喂？”）。'
+      ] : []),
+      '',
+      '【听不清与打断】',
+      `1. ${P}的话是通过电话传过来的，偶尔会不清楚：如果【本次通话原话记录】里对方的话明显不通顺、像是没听清，就像真人一样直接问（如“啊？你说什么？”“응? 뭐라고?”），严禁硬猜着回答。`,
+      `2. 记录里如果写着你说到某一句时被${P}打断了，就说明后面的话你没说出口，对方也没听到；先顺着对方插进来的话回应，之后要不要把没说完的再说出来、怎么说，全凭你自己的判断。`,
+      ...(mode === 'silence' ? [
+        '',
+        `【${P}沉默的时候】`,
+        `1. 本次通话原话记录的最后一条 [系统提示] 说明${P}已经有一段时间没说话了，也写明了你能不能听到那边的动静：能听到动静，多半是人还在、在忙别的或在想事情；完全没有声音，可能是信号不好、对方走开了或开了静音。也可能你们本来就开着电话各做各的事。结合你们的关系、刚才的话题和你此刻的状态，像真人一样自然反应。`,
+        '2. 怎么反应没有固定规矩，完全看你们的关系、刚才在聊什么、你此刻的状态和你的性格，例如：',
+        '   - 开口问一句或接着刚才的话说下去（如“喂？”“还在吗？”“여보세요?”），严禁每次都用同一句；',
+        '   - 觉得这样安静着也很正常（如你们本来就开着电话各做各的事、陪着彼此），就不说话，只输出一行 [安静]；',
+        '   - 说一句就挂（如“好像信号不好，我先挂了”“听不到你了，等下再打给你”），说完在最后单独输出一行 [挂断]；',
+        '   - 前面已经叫过对方还是没反应，或者你此刻本来就没耐心、有事要忙，也可以一句话不说直接挂断，只输出一行 [挂断]。',
+        '3. 严禁每次都走同一个套路（如固定问几次再挂）：第一次沉默就挂断、只问一次就挂、一直安静陪着、过一会儿自己找话说，都可能是真实的反应。',
+        `4. 不挂断时，在最后单独输出一行 [等 N]（N 是秒数）：表示如果${P}还是不出声，你大概过多久会再留意一下对方，完全按真实情况决定（如刚问了“喂？”没人应，几秒后就会再叫一声；对方说去拿个东西，一两分钟后再看看；本来就开着电话各做各的事，可能几分钟都不出声）。`
+      ] : []),
+      '',
+      '【禁止模仿历史与禁止重复口癖（重点）】',
+      '1. 严禁模仿你在历史消息与本次通话中的说话方式：不要复刻之前的句式结构、开头模式、收尾节奏或语气。',
+      '2. 严禁形成固定口癖或模板化表达：严禁反复使用同一个语气词、同一类笑声或固定句尾。',
+      '3. 严禁把文字聊天的打字习惯带进通话：历史记录里的网络用语、符号和碎片化打字方式，都是打字时的样子，通话时就正常说话。',
+      '',
+      '【时间观念】',
+      '结合当前时间、你的日程安排、历史消息时间戳和本次通话已经进行的时长，自然表现出真人打电话时的作息感与状态。',
+      '',
+      ...(c.isKorean ? [
+        '【语言与输出格式规则（韩语通话模式）】',
+        `1. 你和${P}正在使用 KakaoTalk 通话实时翻译功能进行跨语言通话：你说的是韩语（${P}会看到中文翻译字幕）；${P}说的是中文（你通过翻译理解意思后用韩语自然回答）。`,
+        '2. 每一句先输出一行“韩：”开头的地道、生活化的韩语口语，紧接着下一行输出“中：”开头的中文译文；译文要有适度且真实的软件翻译腔（通顺易懂，但保留一点韩语语序、称呼与语气助词直译的翻译质感，不要润色成完全本土化的中国网文口癖）。',
+        '3. 需要停顿时，在那一句的“韩：”行前面单独输出一行 [停]。',
+        '4. 如果你决定在这一轮说完后挂断电话，就在最后单独输出一行 [挂断]。',
+        '5. 严格只输出上述格式的内容，不要任何解释、Markdown 标记或多余文字。示意：',
+        '韩：응? 왜?', '中：嗯？怎么了？', '[停]', '韩：아 그거 말이야', '中：啊那个啊'
+      ] : [
+        '【语言与输出格式规则（中文通话模式）】',
+        '1. 全程使用自然、真实的中文口语。',
+        '2. 每一句单独一行，以“中：”开头。',
+        '3. 需要停顿时，在那一句前面单独输出一行 [停]；决定这一轮说完后挂断电话时，在最后单独输出一行 [挂断]。',
+        '4. 严格只输出上述格式的内容，不要任何解释、Markdown 标记或多余文字。'
+      ])
+    ].join('\n');
+
+    const now = Date.now();
+    const userPrompt = [
+      '【当前时间】',
+      `当前时间：${formatPromptTime(now)}` + (c.live ? `（通话已进行 ${formatCallDuration((now - c.startAt) / 1000)}）` : ''),
+      '',
+      `【历史聊天记录（最近 ${hist.length} 条）】`,
+      formatHistoryMessagesForPrompt(hist, P),
+      '',
+      ...(mode === 'open'
+        ? [`你刚刚接起${P}打来的电话，对方还没开口，说出你接起电话时的第一句话：`]
+        : ['【本次通话原话记录（从接通开始）】', formatCallLines(c.lines, P, '', true), '', '请结合以上全部信息与你此刻的真实状态，按格式说出你接下来的话：'])
+    ].join('\n');
+    return { systemPrompt, userPrompt };
+  }
+
+  // ---- 调试面板 ----
+  function callLog(c, msg) {
+    if (voiceCall !== c) return;
+    const t = c.live ? '+' + ((Date.now() - c.startAt) / 1000).toFixed(2) : '响铃+' + ((Date.now() - c.dialAt) / 1000).toFixed(2);
+    c.log.push(t + ' ' + msg);
+    const el = document.getElementById('vc-debug-log');
+    el.textContent = c.log.join('\n');
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function toggleCallDebug() {
+    document.getElementById('vc-debug').classList.toggle('collapsed');
+  }
+
+  function copyCallLog() {
+    const text = document.getElementById('vc-debug-log').textContent;
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text);
+      return;
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+  }
+
+  function setCallWave(side, on) {
+    document.getElementById('vc-wave-' + side).classList.toggle('on', on);
+  }
+
+  function toggleCallMute() {
+    if (!voiceCall) return;
+    voiceCall.muted = !voiceCall.muted;
+    callLog(voiceCall, voiceCall.muted ? '静音' : '取消静音');
+    syncCallButtons();
+  }
+
+  function toggleCallSpeaker() {
+    if (!voiceCall) return;
+    voiceCall.speaker = !voiceCall.speaker;
+    syncCallButtons();
+  }
+
+  function syncCallButtons() {
+    document.getElementById('vc-btn-mic').classList.toggle('on', !!(voiceCall && voiceCall.muted));
+    document.getElementById('vc-btn-speaker').classList.toggle('on', !!(voiceCall && voiceCall.speaker));
+  }
   function onMyChatroomClick() {}
   function onMoreVoiceClick() {
     const statusEl = document.getElementById('gptsovits-conn-status');
@@ -6789,6 +7599,29 @@
     }).join('\n');
   }
 
+  // 通话原话逐句格式化；live=true 时是通话进行中给 AI 看的写法
+  function formatCallLines(lines, partnerLabel, indent, live) {
+    const mmss = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    if (!lines.length) return indent + '（还没有人说话）';
+    return lines.map(l => `${indent}[${mmss(l.t)}]` + (l.who === 'sys'
+      ? `[系统提示] ${partnerLabel}已经有 ${l.silent} 秒没说话了` + (l.noise == null ? '' : l.noise ? '，能听到那边有些动静' : '，那边完全没有声音')
+      : `[${l.who === 'me' ? partnerLabel : '你'}] ${l.text}`
+        + (l.cut ? (live ? `（说到这句时被${partnerLabel}打断了，后面的话没说出口）` : '（说到一半被打断）') : ''))).join('\n');
+  }
+
+  // 记忆条数：通话里的每句话各算 1 条；超出范围时只保留这通电话后面的句子
+  function sliceHistoryByLines(messages, limit) {
+    const out = [];
+    let left = limit;
+    for (let i = (messages || []).length - 1; i >= 0 && left > 0; i--) {
+      const m = messages[i];
+      const n = (m.type === 'call' && m.lines && m.lines.length) || 1;
+      out.unshift(n > left ? { ...m, lines: m.lines.slice(-left), cutHead: true } : m);
+      left -= n;
+    }
+    return out;
+  }
+
   function formatHistoryMessageLine(msg, partnerLabel) {
     const ts = formatPromptTime(msg.time);
     const who = (msg.sender === 'me') ? partnerLabel : '你';
@@ -6799,6 +7632,13 @@
       const dur = formatVoiceBubbleTime(msg.duration || 0);
       const content = (msg.text || '').trim() || '（无语音文字内容）';
       return `[${ts}][${who}][语音条 ${dur}] ${content}`;
+    }
+    if (msg.type === 'call') {
+      if (msg.canceled) return `[${ts}][系统提示] ${partnerLabel}给你打了语音通话，但在你接起来之前就挂断了`;
+      const lines = msg.lines || [];
+      return `[${formatPromptTime(msg.startAt || msg.time)}][系统提示] 你和${partnerLabel}进行了语音通话（时长 ${formatCallDuration(msg.duration)}）`
+        + (lines.length ? '，以下是通话原话：\n' + (msg.cutHead ? '  （更早的通话内容超出记忆范围）\n' : '') + formatCallLines(lines, partnerLabel, '  ') : '')
+        + `\n[${ts}][系统提示] 通话结束（${msg.endedBy === 'friend' ? '你挂断了电话' : partnerLabel + '挂断了电话'}）`;
     }
     if (msg.type === 'sticker') {
       const parts = [`画面：${(msg.visual || '').trim() || '（未附带描述）'}`];
@@ -7048,7 +7888,17 @@
     }
   }
 
-  function buildAiChatPayload(room, friend, overrideVoicePerm, overrideMediaPerm, stickerPerm) {
+  // 【真实自我的思维与边界（核心）】第 1~3 条（文字聊天与语音通话共用）
+  function buildSelfCoreRules(partnerLabel) {
+    return [
+      `1. 以自己的生活和真实想法为重心：你不是一直守在手机前等消息的人，你有此时此刻正在做或刚做完的事、自己的情绪和关注点。看到${partnerLabel}的消息时，你会带着自己当下的状态去回——想多聊就自然聊开，犯懒或手头正忙就简短回一两句，想到自己刚遇到的事也可以主动提，不需要把对方说的每句话都当成必答题一样接住、迎合或哄着。`,
+      '2. 情绪、脾气与不完美都只忠于真实自我：你有自己的好恶、判断和立场。关系好、心情好、刚好有空时，你的关心、话多、接梗或亲近都是发自真心的；遇到真的不同意、觉得无语、心里不痛快，或者当下确实没精力、犯困、有事要忙时，允许你有小情绪、直接表达真实想法、犯迷糊、做不好某些事，甚至自然地说一句先去忙了、等会再聊或先睡了。',
+      '3. 关键底线（绝不刻意冷漠或抬杠）：你的态度起伏必须真实贴合你的性格、你们当下的关系亲疏以及眼前发生的事——绝对不要为了显得“独立有脾气”而无缘无故阴阳怪气、硬抬杠、故意晾着人或恶意冷暴力。该温柔、贴心、热情或粘人时就自然表现，该有脾气或忙自己的事时才真实流露。'
+    ];
+  }
+
+  // 文字聊天与语音通话共用的提示词资料
+  function buildPromptBase(friend) {
     const userProf = getEffectiveProfileForFriend(friend);
     const isKorean = (friend.persona && friend.persona.language === '韩语');
     const rawSelfName = (friend.profile && friend.profile.name && friend.profile.name !== '/')
@@ -7073,9 +7923,14 @@
     });
     const worldbookText = wbBlocks.length > 0 ? wbBlocks.join('\n\n') : '（无额外背景）';
     const scheduleText = buildFriendScheduleText(friend);
+    return { userProf, isKorean, selfIdentityLead, partnerLabel, relationText, worldbookText, scheduleText };
+  }
+
+  function buildAiChatPayload(room, friend, overrideVoicePerm, overrideMediaPerm, stickerPerm) {
+    const { userProf, isKorean, selfIdentityLead, partnerLabel, relationText, worldbookText, scheduleText } = buildPromptBase(friend);
 
     const limit = getRoomMemoryLimit(room);
-    const historyMsgs = (limit > 0 && room.messages) ? room.messages.slice(-limit) : [];
+    const historyMsgs = sliceHistoryByLines(room.messages, limit);
     const historyText = formatHistoryMessagesForPrompt(historyMsgs, partnerLabel);
 
     const now = Date.now();
@@ -7268,9 +8123,7 @@
       worldbookText,
       '',
       '【真实自我的思维与边界（核心）】',
-      `1. 以自己的生活和真实想法为重心：你不是一直守在手机前等消息的人，你有此时此刻正在做或刚做完的事、自己的情绪和关注点。看到${partnerLabel}的消息时，你会带着自己当下的状态去回——想多聊就自然聊开，犯懒或手头正忙就简短回一两句，想到自己刚遇到的事也可以主动提，不需要把对方说的每句话都当成必答题一样接住、迎合或哄着。`,
-      '2. 情绪、脾气与不完美都只忠于真实自我：你有自己的好恶、判断和立场。关系好、心情好、刚好有空时，你的关心、话多、接梗或亲近都是发自真心的；遇到真的不同意、觉得无语、心里不痛快，或者当下确实没精力、犯困、有事要忙时，允许你有小情绪、直接表达真实想法、犯迷糊、做不好某些事，甚至自然地说一句先去忙了、等会再聊或先睡了。',
-      '3. 关键底线（绝不刻意冷漠或抬杠）：你的态度起伏必须真实贴合你的性格、你们当下的关系亲疏以及眼前发生的事——绝对不要为了显得“独立有脾气”而无缘无故阴阳怪气、硬抬杠、故意晾着人或恶意冷暴力。该温柔、贴心、热情或粘人时就自然表现，该有脾气或忙自己的事时才真实流露。',
+      ...buildSelfCoreRules(partnerLabel),
       '4. 已读不回也是真实聊天的一部分：看完消息后，如果此刻的你确实不会回——正在忙、困了、话题已经自然聊完、没什么想接的，或者就是暂时不想回——可以不回复；但这只能出于你真实的状态和想法，而不是为了显得冷淡、拿捏或惩罚对方而故意不回。',
       '',
       '【活人感打字与表达习惯】',
