@@ -1787,10 +1787,11 @@
       <div class="vc-dots"><i></i><i></i><i></i></div>
       <div id="vc-wait-avatar" class="vc-avatar"></div>
     </div>
-    <!-- 上：用户自己；下：对方（底部居中显示名字）。谁在出声，谁的卡片右下角亮黄色波形 -->
+    <!-- 上：用户自己；下：对方（两块都在底部居中显示名字）。谁在出声，谁的卡片右下角亮黄色波形 -->
     <div class="vc-panels vc-live-only">
       <div class="vc-panel">
         <div id="vc-me-avatar" class="vc-avatar"></div>
+        <div id="vc-me-name" class="vc-panel-name"></div>
         <span id="vc-wave-me" class="icon vc-wave" data-icon="call-wave">波形</span>
       </div>
       <div class="vc-panel">
@@ -6741,6 +6742,7 @@
     voiceCall = { friend, room: chatroomsList.find(r => r.friendId === friend.id), live: false, startAt: 0, muted: false, speaker: false };
     ['vc-wait-name', 'vc-title-name', 'vc-friend-name'].forEach(id => { document.getElementById(id).textContent = name; });
     ['vc-wait-avatar', 'vc-friend-avatar'].forEach(id => applyImageStyle(document.getElementById(id), friend.profile.avatar));
+    document.getElementById('vc-me-name').textContent = prof.profile.name;
     applyImageStyle(document.getElementById('vc-me-avatar'), prof.profile.avatar);
     document.getElementById('vc-timer').textContent = '0:00';
     document.getElementById('page-voice-call').classList.remove('live');
