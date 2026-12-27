@@ -178,6 +178,9 @@
     padding: 0 10px; font-size: 13px;
   }
   .msg-voice-time { color: #111; font-size: 13px; }
+  /* 通话记录气泡 */
+  .msg-bubble-call { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .msg-call-sub { font-size: 12px; color: #555; }
   /* 语音条转文字气泡容器与转文字气泡 */
   .msg-voice-wrap-me { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 75%; }
   .msg-voice-wrap-other { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 75%; }
@@ -286,6 +289,49 @@
     padding: 12px 14px 16px; border-top: 1px solid #f0f0f0;
     font-size: 14px; color: #111; cursor: pointer;
   }
+
+  /* 拨打通话底部弹窗 */
+  .call-sheet-mask { position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: none; z-index: 38; }
+  .call-sheet-mask.active { display: block; }
+  .call-sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 0 14px 20px;
+    background: #fff; color: #111; border-radius: 16px 16px 0 0;
+  }
+  .call-sheet-title { font-size: 16px; font-weight: bold; padding: 8px 2px 12px; }
+  .call-sheet-card {
+    display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 8px;
+    background: #f5f5f5; border-radius: 12px; font-size: 15px; cursor: pointer;
+  }
+  .call-sheet-sub { font-size: 12px; color: #888; margin-top: 2px; }
+
+  /* 语音通话页：连接中（.live 前）/ 通话中（.live） */
+  #page-voice-call { z-index: 40; background: #1c1c1e; padding: 14px 14px 28px; justify-content: flex-start; gap: 12px; }
+  #page-voice-call.live .vc-wait-only, #page-voice-call:not(.live) .vc-live-only { display: none; }
+  .vc-top { display: flex; align-items: flex-start; min-height: 44px; flex-shrink: 0; }
+  .vc-top-right { display: flex; gap: 8px; margin-left: auto; }
+  .vc-title { font-size: 17px; font-weight: bold; }
+  .vc-count { font-size: 12px; color: #aaa; margin-left: 6px; font-weight: normal; }
+  .vc-timer { font-size: 13px; color: #aaa; margin-top: 2px; }
+  .vc-wait-card, .vc-panel {
+    flex: 1; position: relative; background: #2c2c2e; border-radius: 16px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .vc-wait-name { font-size: 20px; font-weight: bold; }
+  .vc-wait-status { font-size: 14px; color: #bbb; display: flex; align-items: center; gap: 6px; margin: 8px 0 22px; }
+  .vc-dots { display: inline-flex; gap: 4px; }
+  .vc-dots i { width: 6px; height: 6px; border-radius: 50%; background: #fee500; animation: vcDot 1.2s infinite ease-in-out; }
+  .vc-dots i:nth-child(2) { animation-delay: 0.2s; }
+  .vc-dots i:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes vcDot { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1.3); opacity: 1; } }
+  .vc-avatar { width: 96px; height: 96px; border-radius: 36px; background: #555 center / cover no-repeat; }
+  .vc-panels { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .vc-panel-name { position: absolute; left: 12px; bottom: 10px; font-size: 13px; }
+  .vc-wave { position: absolute; right: 10px; bottom: 8px; color: #fee500; display: none; }
+  .vc-wave.on { display: inline-flex; }
+  .vc-bottom { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; flex-shrink: 0; }
+  .vc-btn { width: 54px; height: 54px; border: none; border-radius: 50%; padding: 0; background: #3a3a3c; color: #fff; font-size: 11px; }
+  .vc-btn.on { background: #fff; color: #111; }
+  .vc-btn.vc-hangup { background: #ff3b30; }
 
   .chat-album-all-mask {
     position: absolute; inset: 0; background: rgba(0,0,0,0.45);
@@ -1622,6 +1668,10 @@
           <span class="icon" data-icon="photo">照片</span>
           <span>照片</span>
         </div>
+        <div class="chat-plus-action-row" onclick="onChatCallRowClick()">
+          <span class="icon" data-icon="call">通话</span>
+          <span>通话</span>
+        </div>
       </div>
     </div>
 
@@ -1689,6 +1739,64 @@
           <span class="icon" data-icon="voice-send" onclick="onVoiceSendClick()">发送</span>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 21-C. 拨打通话底部弹窗（聊天室加号面板“通话”、好友主页“通话”共用） -->
+  <div id="call-sheet-mask" class="call-sheet-mask" onclick="closeCallSheet()">
+    <div class="call-sheet" onclick="event.stopPropagation()">
+      <div class="sheet-handle"></div>
+      <div class="call-sheet-title">拨打通话</div>
+      <div class="call-sheet-card" onclick="onSheetVoiceCallClick()">
+        <span class="icon" data-icon="call-voice">语音</span>
+        <div><div>语音通话</div><div class="call-sheet-sub">记录重要瞬间的通话录音</div></div>
+      </div>
+      <div class="call-sheet-card" onclick="onVideoCallClick()">
+        <span class="icon" data-icon="call-video">视频</span>
+        <div>视频通话</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 21-D. 语音通话页（连接中 / 通话中，仅 1v1） -->
+  <div id="page-voice-call" class="subpage">
+    <div class="vc-top">
+      <div class="vc-live-only">
+        <div class="vc-title"><span id="vc-title-name"></span><span class="vc-count">2</span></div>
+        <div id="vc-timer" class="vc-timer">00:00</div>
+      </div>
+      <div class="vc-top-right">
+        <span class="icon vc-wait-only" data-icon="call-more">⋯</span>
+        <span class="icon vc-wait-only" data-icon="call-minimize">最小化</span>
+        <span class="icon vc-live-only" data-icon="call-settings">设置</span>
+        <span class="icon vc-live-only" data-icon="call-invite">邀请</span>
+        <span class="icon vc-live-only" data-icon="call-fold">∨</span>
+      </div>
+    </div>
+    <div class="vc-wait-card vc-wait-only">
+      <div id="vc-wait-name" class="vc-wait-name"></div>
+      <div class="vc-wait-status">连接中<span class="vc-dots"><i></i><i></i><i></i></span></div>
+      <div id="vc-wait-avatar" class="vc-avatar"></div>
+    </div>
+    <!-- 上：用户自己；下：对方。谁在出声，谁的卡片右下角亮黄色波形 -->
+    <div class="vc-panels vc-live-only">
+      <div class="vc-panel">
+        <div id="vc-me-avatar" class="vc-avatar"></div>
+        <div id="vc-me-name" class="vc-panel-name"></div>
+        <span id="vc-wave-me" class="icon vc-wave" data-icon="call-wave">波形</span>
+      </div>
+      <div class="vc-panel">
+        <div id="vc-friend-avatar" class="vc-avatar"></div>
+        <div id="vc-friend-name" class="vc-panel-name"></div>
+        <span id="vc-wave-friend" class="icon vc-wave" data-icon="call-wave">波形</span>
+      </div>
+    </div>
+    <div class="vc-bottom">
+      <span class="icon vc-btn" data-icon="call-effect">效果</span>
+      <span id="vc-btn-mic" class="icon vc-btn" data-icon="call-mic" onclick="toggleCallMute()">麦克风</span>
+      <span class="icon vc-btn vc-hangup" data-icon="call-hangup" onclick="hangUpVoiceCall()">挂断</span>
+      <span id="vc-btn-speaker" class="icon vc-btn" data-icon="call-speaker" onclick="toggleCallSpeaker()">免提</span>
+      <span class="icon vc-btn" data-icon="call-camera">摄像头</span>
     </div>
   </div>
 
@@ -1911,6 +2019,7 @@
     if (lastMsg.type === 'video') return '视频';
     if (lastMsg.type === 'voice') return '语音消息';
     if (lastMsg.type === 'sticker') return '表情符号';
+    if (lastMsg.type === 'call') return '语音通话';
     return (lastMsg.text || '').replace(/\s+/g, ' ').trim();
   }
 
@@ -5021,9 +5130,9 @@
     contextMenuTargetMsg = msg;
     const isVoice = (msg.type === 'voice') && (!msg.recalled);
     const isMedia = (msg.type === 'image' || msg.type === 'video');
-    const isText = !isVoice && !isMedia && msg.type !== 'sticker' && !msg.recalled;
+    const isText = !isVoice && !isMedia && msg.type !== 'sticker' && msg.type !== 'call' && !msg.recalled;
     const withinFiveMin = (Date.now() - msg.time) <= (5 * 60 * 1000);
-    const canRecall = (msg.sender === 'me') && (!msg.recalled) && withinFiveMin;
+    const canRecall = (msg.sender === 'me') && (!msg.recalled) && msg.type !== 'call' && withinFiveMin;
 
     // 文本消息（无论是否有译文、无论发送方）：显示“翻译”或“收起翻译”
     document.getElementById('msg-action-translate-row').style.display = (isText && !msg.translated) ? 'block' : 'none';
@@ -5281,6 +5390,24 @@
 
         bubble.appendChild(playBtn);
         bubble.appendChild(timeSpan);
+      } else if (msg.type === 'call') {
+        // 通话记录气泡：点击重新拨打
+        bubble = document.createElement('div');
+        bubble.className = (isMe ? 'msg-bubble-me' : 'msg-bubble-other') + ' msg-bubble-call';
+        bubble.innerHTML = '<span class="icon" data-icon="call">通话</span><div><div>语音通话</div><div class="msg-call-sub"></div></div>';
+        bubble.querySelector('.msg-call-sub').textContent = msg.canceled ? '已取消' : '通话时间 ' + formatCallDuration(msg.duration);
+        bubble.onclick = (e) => {
+          e.stopPropagation();
+          if (msgLongPressTriggered) {
+            msgLongPressTriggered = false;
+            return;
+          }
+          if (isMsgDeleteSelectMode) {
+            toggleMsgDeleteSelect(msg.id);
+            return;
+          }
+          startVoiceCall(friend);
+        };
       } else if (msg.type === 'sticker') {
         bubble = document.createElement('div');
         bubble.className = 'msg-bubble-sticker';
@@ -6561,8 +6688,105 @@
   }
 
   // ===== 预留入口 =====
-  function onCallClick() {}
+  // ===== 语音通话（第一步：页面与流程；识别/回复/合成的语音循环在第二步接入） =====
+  let callSheetFriend = null;
+  let voiceCall = null; // { friend, room, live, startAt, muted, speaker, connectTimer, tick }
+
+  function openCallSheet(friend) {
+    if (!friend) return;
+    callSheetFriend = friend;
+    document.getElementById('call-sheet-mask').classList.add('active');
+  }
+
+  function closeCallSheet() {
+    document.getElementById('call-sheet-mask').classList.remove('active');
+  }
+
+  function onCallClick() {
+    openCallSheet(friendsList[activeFriendIndex]);
+  }
+
+  function onChatCallRowClick() {
+    const room = chatroomsList[activeChatroomIndex];
+    dismissChatBottomPanels();
+    openCallSheet(room && friendsList.find(f => f.id === room.friendId));
+  }
+
+  function onSheetVoiceCallClick() {
+    closeCallSheet();
+    startVoiceCall(callSheetFriend);
+  }
+
   function onVideoCallClick() {}
+
+  function formatCallDuration(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const pad = n => String(n).padStart(2, '0');
+    const mmss = `${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+    return s >= 3600 ? `${Math.floor(s / 3600)}:${mmss}` : mmss;
+  }
+
+  function startVoiceCall(friend) {
+    if (!friend || voiceCall) return;
+    stopActiveMsgVoicePlayback();
+    const prof = getEffectiveProfileForFriend(friend);
+    const name = getFriendDisplayName(friend);
+    voiceCall = { friend, room: chatroomsList.find(r => r.friendId === friend.id), live: false, startAt: 0, muted: false, speaker: false };
+    ['vc-wait-name', 'vc-title-name', 'vc-friend-name'].forEach(id => { document.getElementById(id).textContent = name; });
+    ['vc-wait-avatar', 'vc-friend-avatar'].forEach(id => applyImageStyle(document.getElementById(id), friend.profile.avatar));
+    document.getElementById('vc-me-name').textContent = prof.profile.name;
+    applyImageStyle(document.getElementById('vc-me-avatar'), prof.profile.avatar);
+    document.getElementById('vc-timer').textContent = '00:00';
+    document.getElementById('page-voice-call').classList.remove('live');
+    syncCallButtons();
+    openSubpage('page-voice-call');
+    // 先固定为几秒后自动接通（接不接电话以后和日程主动回复系统一起做）
+    voiceCall.connectTimer = setTimeout(connectVoiceCall, 3000 + Math.random() * 2000);
+  }
+
+  function connectVoiceCall() {
+    const c = voiceCall;
+    if (!c) return;
+    c.live = true;
+    c.startAt = Date.now();
+    document.getElementById('page-voice-call').classList.add('live');
+    c.tick = setInterval(() => {
+      document.getElementById('vc-timer').textContent = formatCallDuration((Date.now() - c.startAt) / 1000);
+    }, 1000);
+  }
+
+  // 挂断：连接中挂断记为“已取消”，通话中挂断记录通话时长；记录作为用户一侧的消息进入聊天室
+  function hangUpVoiceCall() {
+    const c = voiceCall;
+    if (!c) return;
+    clearTimeout(c.connectTimer);
+    clearInterval(c.tick);
+    voiceCall = null;
+    closeSubpage('page-voice-call');
+    if (!c.room) return;
+    const now = Date.now();
+    appendMessagesToChatroom(c.room, {
+      id: 'm_' + now + '_' + (++msgIdSeq), sender: 'me', type: 'call', text: '', time: now,
+      canceled: !c.live, duration: c.live ? Math.round((now - c.startAt) / 1000) : 0, endedBy: 'me'
+    });
+  }
+
+  function toggleCallMute() {
+    if (!voiceCall) return;
+    voiceCall.muted = !voiceCall.muted;
+    syncCallButtons();
+  }
+
+  function toggleCallSpeaker() {
+    if (!voiceCall) return;
+    voiceCall.speaker = !voiceCall.speaker;
+    syncCallButtons();
+  }
+
+  function syncCallButtons() {
+    document.getElementById('vc-btn-mic').classList.toggle('on', !!(voiceCall && voiceCall.muted));
+    document.getElementById('vc-btn-speaker').classList.toggle('on', !!(voiceCall && voiceCall.speaker));
+  }
   function onMyChatroomClick() {}
   function onMoreVoiceClick() {
     const statusEl = document.getElementById('gptsovits-conn-status');
@@ -6799,6 +7023,11 @@
       const dur = formatVoiceBubbleTime(msg.duration || 0);
       const content = (msg.text || '').trim() || '（无语音文字内容）';
       return `[${ts}][${who}][语音条 ${dur}] ${content}`;
+    }
+    if (msg.type === 'call') {
+      return msg.canceled
+        ? `[${ts}][系统提示] ${partnerLabel}给你打了语音通话，但在你接起来之前就挂断了`
+        : `[${ts}][系统提示] 你和${partnerLabel}进行了语音通话（时长 ${formatCallDuration(msg.duration)}）`;
     }
     if (msg.type === 'sticker') {
       const parts = [`画面：${(msg.visual || '').trim() || '（未附带描述）'}`];
