@@ -6763,6 +6763,8 @@
 
   const CALL_DONE_MS = 1200; // 用户停下后连续 1.2 秒没有新的声音才算说完
   const CALL_VAD_MS = 600;   // 腾讯识别的断句静音阈值；断句后再等 600ms，合计 1.2 秒
+  const CALL_NOISE_RMS = 0.01;    // 麦克风音量超过它算“那边有动静”（低于说话的 0.02），要实测调
+  const CALL_NOISE_MIN_MS = 500;  // 一段沉默里动静累计超过 0.5 秒才算“能听到动静”
   const CALL_BACKCHANNEL = /^[嗯对哦啊哈呵是好응네어예음아]{1,4}$/; // 对方说话时的附和词：不打断、不存
   const sleepMs = ms => new Promise(r => setTimeout(r, ms));
   const randBetween = (a, b) => a + Math.random() * (b - a);
@@ -6778,7 +6780,7 @@
       isKorean: !!(friend.persona && friend.persona.language === '韩语'),
       dialAt: Date.now(), live: false, startAt: 0, muted: false, speaker: false,
       lines: [], buffer: [], log: [], turn: null, playing: null, userSpeaking: false,
-      silenceCount: 0, silenceDue: Infinity, silenceSince: 0, silenceFrom: 0
+      silenceCount: 0, silenceDue: Infinity, silenceSince: 0, silenceFrom: 0, noiseMs: 0, micRms: 0
     };
     ['vc-wait-name', 'vc-title-name', 'vc-friend-name'].forEach(id => { document.getElementById(id).textContent = name; });
     ['vc-wait-avatar', 'vc-friend-avatar'].forEach(id => applyImageStyle(document.getElementById(id), friend.profile.avatar));
@@ -6870,26 +6872,34 @@
     if (!c.live) st = '响铃中' + (c.turn ? ' · ' + st : '');
     else if (c.userSpeaking) st = '听你说话中';
     else if (c.commitTimer) st = `等待确认说完（${((now - c.lastVoiceAt) / 1000).toFixed(1)}/1.2s）`;
-    else if (!c.turn) st = c.silenceDue === Infinity ? '空闲（沉默已连续触发 3 次，等你开口）'
-      : `沉默计时 ${((now - c.silenceFrom) / 1000).toFixed(1)}/${((c.silenceDue - c.silenceFrom) / 1000).toFixed(1)}s`;
+    else if (!c.turn) st = `沉默计时 ${((now - c.silenceFrom) / 1000).toFixed(1)}/${((c.silenceDue - c.silenceFrom) / 1000).toFixed(1)}s`
+      + ` · 麦克风 ${c.micRms.toFixed(3)} · 动静 ${(c.noiseMs / 1000).toFixed(1)}s`;
     document.getElementById('vc-debug-state').textContent = (c.muted ? '[静音] ' : '') + st;
   }
 
-  // 进入空闲：开始沉默计时（第一次 20–30 秒，之后 10–15 秒，最多连续 3 次）
-  function enterCallIdle(c) {
+  // 进入空闲：开始沉默计时。第一次 20–30 秒；之后由 AI 用 [等 N] 自己定（限 5–300 秒，没写按 15 秒），不限次数
+  function enterCallIdle(c, wait) {
     const now = Date.now();
     c.turn = null;
-    if (c.silenceCount === 0) c.silenceSince = now;
+    if (c.silenceCount === 0) {
+      c.silenceSince = now;
+      wait = randBetween(20, 30);
+    } else {
+      if (!wait) callLog(c, 'AI 没写 [等 N]，按 15s');
+      wait = Math.min(300, Math.max(5, wait || 15));
+      callLog(c, `下次沉默触发：${wait}s 后`);
+    }
     c.silenceFrom = now;
-    c.silenceDue = c.silenceCount >= 3 ? Infinity
-      : now + (c.silenceCount === 0 ? randBetween(20000, 30000) : randBetween(10000, 15000));
+    c.noiseMs = 0;
+    c.silenceDue = now + wait * 1000;
   }
 
   function triggerCallSilence(c) {
     c.silenceCount++;
     const n = Math.round((Date.now() - c.silenceSince) / 1000);
-    c.lines.push({ t: callSecNow(c), who: 'sys', silent: n });
-    callLog(c, `沉默触发（第 ${c.silenceCount} 次，你已 ${n}s 没出声）→ 调用 API`);
+    const noise = c.noiseMs >= CALL_NOISE_MIN_MS;
+    c.lines.push({ t: callSecNow(c), who: 'sys', silent: n, noise });
+    callLog(c, `沉默触发（第 ${c.silenceCount} 次，你已 ${n}s 没说话，${noise ? '有动静' : '没有声音'} ${(c.noiseMs / 1000).toFixed(1)}s）→ 调用 API`);
     startCallTurn(c, 'silence');
   }
 
@@ -6921,7 +6931,10 @@
     if (/^\[停\]/.test(line)) { turn.pauseNext = true; line = line.replace(/^\[停\]\s*/, ''); }
     if (!line) return;
     if (/^\[挂断\]/.test(line)) { turn.hangup = true; return; }
-    if (/^\[安静\]/.test(line)) { turn.quiet = true; return; }
+    const w = line.match(/\[等\s*(\d+)\s*(?:秒|s)?\]/);
+    if (w) { turn.wait = +w[1]; callLog(c, `AI：[等 ${w[1]}]`); line = line.replace(w[0], '').trim(); }
+    if (/\[安静\]/.test(line)) { turn.quiet = true; line = line.replace(/\[安静\]/g, '').trim(); }
+    if (!line) return;
     const m = line.match(/^(韩|中)\s*[：:]\s*(.*)$/);
     const tag = m ? m[1] : (/[\uac00-\ud7a3]/.test(line) ? '韩' : '中');
     const text = (m ? m[2] : line).replace(/^\[停\]\s*/, '').trim();
@@ -6975,7 +6988,7 @@
       return;
     }
     if (turn.quiet && !turn.sentences.length) callLog(c, '对方选择安静');
-    if (c.turn === turn) enterCallIdle(c);
+    if (c.turn === turn) enterCallIdle(c, turn.wait);
   }
 
   function playCallSentence(c, turn, s) {
@@ -7088,7 +7101,10 @@
         const f32 = e.inputBuffer.getChannelData(0);
         let sum = 0;
         for (let i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
-        setCallWave('me', !c.muted && Math.sqrt(sum / f32.length) > 0.02);
+        const rms = c.muted ? 0 : Math.sqrt(sum / f32.length);
+        c.micRms = rms;
+        setCallWave('me', rms > 0.02);
+        if (!c.turn && rms > CALL_NOISE_RMS) c.noiseMs += f32.length / ctx.sampleRate * 1000; // 沉默期间那边的动静
         const pcm = asrTo16kPcm(f32, ctx.sampleRate);
         if (c.muted) pcm.fill(0); // 静音时发空白音频，保持识别连接
         if (c.ws && c.ws.readyState === 1) c.ws.send(pcm.buffer);
@@ -7231,7 +7247,7 @@
       '',
       '【真实自我的思维与边界（核心）】',
       ...buildSelfCoreRules(P),
-      '4. 挂电话也是真实通话的一部分：话题自然聊完、你手头有事要忙、困了、或者心里真的不痛快时，你可以主动结束通话；但这只能出于你真实的状态和想法，而不是为了显得高冷。正常挂电话前要像真人一样有个自然的收尾（如“那我先挂了”“응 들어가”），只有真的生气或被惹急时才可以不收尾直接挂断。',
+      '4. 挂电话也是真实通话的一部分：话题自然聊完、你手头有事要忙、困了、或者心里真的不痛快时，你可以主动结束通话；但这只能出于你真实的状态和想法，而不是为了显得高冷。正常挂电话前要像真人一样有个自然的收尾（如“那我先挂了”“응 들어가”），只有真的生气或被惹急、或者对方一直没有反应时，才可以不收尾直接挂断。',
       '',
       '【活人感说话习惯（语音通话）】',
       '1. 你是在打电话，不是在打字：每一句都是从嘴里说出来的，要像真人张嘴说话一样自然、口语化，可以有语气词（如 嗯、那个、就是、어、음、그니까）、说一半改口、重复半句、自己接自己的话；严禁书面语、严禁念稿子一样工整的长句。',
@@ -7258,9 +7274,14 @@
       ...(mode === 'silence' ? [
         '',
         `【${P}沉默的时候】`,
-        `1. 本次通话原话记录的最后一条 [系统提示] 说明${P}已经有一段时间没出声了：可能是信号不好、没听清、对方在忙或在想事情，也可能是你们本来就开着电话各做各的事；结合你们的关系、刚才的话题和你此刻的状态，像真人一样自然反应。`,
-        '2. 想开口就自然说一句或接着刚才的话说下去（如“喂？”“还在吗？”“여보세요?”），严禁每次都用同一句；觉得这样安静着也很正常时可以不说话，此时只输出一行 [安静]。',
-        `3. ${P}很久都没有反应时，你可以按【真实自我的思维与边界（核心）】第 4 条自己决定挂断电话。`
+        `1. 本次通话原话记录的最后一条 [系统提示] 说明${P}已经有一段时间没说话了，也写明了你能不能听到那边的动静：能听到动静，多半是人还在、在忙别的或在想事情；完全没有声音，可能是信号不好、对方走开了或开了静音。也可能你们本来就开着电话各做各的事。结合你们的关系、刚才的话题和你此刻的状态，像真人一样自然反应。`,
+        '2. 怎么反应没有固定规矩，完全看你们的关系、刚才在聊什么、你此刻的状态和你的性格，例如：',
+        '   - 开口问一句或接着刚才的话说下去（如“喂？”“还在吗？”“여보세요?”），严禁每次都用同一句；',
+        '   - 觉得这样安静着也很正常（如你们本来就开着电话各做各的事、陪着彼此），就不说话，只输出一行 [安静]；',
+        '   - 说一句就挂（如“好像信号不好，我先挂了”“听不到你了，等下再打给你”），说完在最后单独输出一行 [挂断]；',
+        '   - 前面已经叫过对方还是没反应，或者你此刻本来就没耐心、有事要忙，也可以一句话不说直接挂断，只输出一行 [挂断]。',
+        '3. 严禁每次都走同一个套路（如固定问几次再挂）：第一次沉默就挂断、只问一次就挂、一直安静陪着、过一会儿自己找话说，都可能是真实的反应。',
+        `4. 不挂断时，在最后单独输出一行 [等 N]（N 是秒数）：表示如果${P}还是不出声，你大概过多久会再留意一下对方，完全按真实情况决定（如刚问了“喂？”没人应，几秒后就会再叫一声；对方说去拿个东西，一两分钟后再看看；本来就开着电话各做各的事，可能几分钟都不出声）。`
       ] : []),
       '',
       '【禁止模仿历史与禁止重复口癖（重点）】',
@@ -7583,7 +7604,7 @@
     const mmss = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     if (!lines.length) return indent + '（还没有人说话）';
     return lines.map(l => `${indent}[${mmss(l.t)}]` + (l.who === 'sys'
-      ? `[系统提示] ${partnerLabel}已经有 ${l.silent} 秒没出声了`
+      ? `[系统提示] ${partnerLabel}已经有 ${l.silent} 秒没说话了` + (l.noise == null ? '' : l.noise ? '，能听到那边有些动静' : '，那边完全没有声音')
       : `[${l.who === 'me' ? partnerLabel : '你'}] ${l.text}`
         + (l.cut ? (live ? `（说到这句时被${partnerLabel}打断了，后面的话没说出口）` : '（说到一半被打断）') : ''))).join('\n');
   }
