@@ -7683,7 +7683,7 @@
     if (msg.type === 'call') {
       if (msg.canceled) return `[${ts}][系统提示] ${partnerLabel}给你打了语音通话，但在你接起来之前就挂断了`;
       const lines = msg.lines || [];
-      return `[${formatPromptTime(msg.startAt || msg.time)}][系统提示] 你和${partnerLabel}进行了语音通话（时长 ${formatCallDuration(msg.duration)}）`
+      return `[${formatPromptTime(msg.startAt || msg.time)}][系统提示] ${partnerLabel}给你打了语音通话，你接了起来（时长 ${formatCallDuration(msg.duration)}）`
         + (lines.length ? '，以下是通话原话：\n' + (msg.cutHead ? '  （更早的通话内容超出记忆范围）\n' : '') + formatCallLines(lines, partnerLabel, '  ') : '')
         + `\n[${ts}][系统提示] 通话结束（${msg.endedBy === 'friend' ? '你挂断了电话' : partnerLabel + '挂断了电话'}）`;
     }
@@ -7986,7 +7986,9 @@
       const lastMsg = room.messages[room.messages.length - 1];
       const lastWho = (lastMsg.sender === 'me') ? partnerLabel : '你';
       const elapsed = formatTimeElapsed(now - lastMsg.time);
-      rhythmLine = `距离上一条消息已过去 ${elapsed}，上一条消息由${lastWho}发送。`;
+      rhythmLine = lastMsg.type === 'call' // 通话记录是系统事件，不算谁发的消息
+        ? `距离上一条记录（你们的语音通话）已过去 ${elapsed}。`
+        : `距离上一条消息已过去 ${elapsed}，上一条消息由${lastWho}发送。`;
     }
     const recentOtherCounts = getRecentOtherTurnCounts(room, 4);
     const replyGuidance = buildReplyCountGuidance(recentOtherCounts, partnerLabel);
@@ -8343,7 +8345,7 @@
     const msgs = (room && room.messages) ? room.messages : [];
     let i = msgs.length - 1;
     const unreadMe = [];
-    while (i >= 0 && msgs[i].sender === 'me' && !msgs[i].readNoReplyAt && unreadMe.length < 10) {
+    while (i >= 0 && msgs[i].sender === 'me' && msgs[i].type !== 'call' && !msgs[i].readNoReplyAt && unreadMe.length < 10) {
       unreadMe.unshift(msgs[i]);
       i--;
     }
