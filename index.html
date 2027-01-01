@@ -330,12 +330,14 @@
   .vc-avatar { width: 56px; height: 56px; border-radius: 22px; background: #555 center / cover no-repeat; flex-shrink: 0; }
   .vc-wait-card .vc-avatar { width: 64px; height: 64px; border-radius: 25px; margin-top: 40px; }
   .vc-panels { flex: 1; display: flex; flex-direction: column; gap: 7px; min-height: 0; margin-top: 4px; }
-  .vc-panel { flex: 1; position: relative; background: #2a2a2c; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .vc-sub { width: 100%; margin-top: 33px; padding: 0 20px; text-align: center; font-size: 15px; line-height: 17px; color: #fff; }
-  .vc-sub:empty { display: none; }
-  .vc-sub-item { transition: opacity .3s; }
+  .vc-panel { flex: 1; position: relative; background: #2a2a2c; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+  /* 字幕悬浮窗：半透明，可拖动（顶部条）、可调大小（右下角），内容可滚动看对方说过的所有话 */
+  .vc-sub { position: absolute; z-index: 3; display: flex; flex-direction: column; background: rgba(0,0,0,0.5); border-radius: 10px; color: #fff; }
+  .vc-sub.off { display: none; }
+  .vc-sub-bar { height: 24px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #aaa; touch-action: none; cursor: move; }
+  .vc-sub-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 14px; text-align: center; font-size: 15px; line-height: 17px; }
   .vc-sub-item + .vc-sub-item { margin-top: 10px; }
-  .vc-sub-item.out { opacity: 0; }
+  .vc-sub-resize { position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #aaa; touch-action: none; cursor: nwse-resize; }
   .vc-spin { display: inline-block; width: 14px; height: 14px; margin-top: 3px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: vcSpin .8s linear infinite; }
   @keyframes vcSpin { to { transform: rotate(360deg); } }
   .vc-panel-name { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 13px; }
@@ -1824,10 +1826,14 @@
       </div>
       <div class="vc-panel">
         <div id="vc-friend-avatar" class="vc-avatar"></div>
-        <div id="vc-sub" class="vc-sub"></div>
         <div id="vc-friend-name" class="vc-panel-name"></div>
         <span id="vc-wave-friend" class="icon vc-wave" data-icon="call-wave">波形</span>
       </div>
+    </div>
+    <div id="vc-sub" class="vc-sub vc-live-only" onpointerdown="startCallSubDrag(event)">
+      <div class="vc-sub-bar">字幕（拖这里移动）</div>
+      <div id="vc-sub-list" class="vc-sub-list"></div>
+      <span class="vc-sub-resize" data-icon="resize">↘</span>
     </div>
     <div class="vc-bottom">
       <span class="icon vc-btn" data-icon="call-effect">效果</span>
@@ -6788,7 +6794,8 @@
     applyImageStyle(document.getElementById('vc-me-avatar'), prof.profile.avatar);
     document.getElementById('vc-timer').textContent = '0:00';
     document.getElementById('vc-debug-log').textContent = '';
-    document.getElementById('vc-sub').textContent = '';
+    document.getElementById('vc-sub-list').textContent = '';
+    document.getElementById('vc-sub').classList.toggle('off', !c.isKorean); // 中文角色没有字幕
     document.getElementById('page-voice-call').classList.remove('live');
     setCallWave('me', false);
     setCallWave('friend', false);
@@ -6823,6 +6830,7 @@
     c.live = true;
     c.startAt = Date.now();
     document.getElementById('page-voice-call').classList.add('live');
+    placeCallSub();
     callLog(c, '接通');
     startCallAsr(c);
     if (!c.turn) enterCallIdle(c);
@@ -6836,7 +6844,17 @@
   function endVoiceCall(by) {
     const c = voiceCall;
     if (!c) return;
+    const cutLine = c.playing && c.playing.s.line;
     if (c.turn) stopCallTurn(c, by === 'me' ? '你挂断了电话' : '通话结束');
+    if (cutLine && cutLine.cut) cutLine.cut = 'hangup'; // 对方说到一半被挂断
+    // 你最后说的话（还没判定说完的、正在识别的半句）也算说出口了，补进原话
+    const rest = c.buffer.join('') + (c.partial || '');
+    if (c.live && rest) {
+      c.lines.push({ t: c.buffer.length ? c.utterAt || 0 : callSecNow(c), who: 'me', text: rest, ...(c.partial ? { cut: 'hangup' } : {}) });
+      callLog(c, `挂断前你说的话补进原话：「${rest}」`);
+    }
+    const last = c.lines.filter(l => l.who !== 'sys').pop();
+    if (by === 'me' && last && last.who === 'me' && !last.cut) c.lines.push({ t: callSecNow(c), who: 'sys', unanswered: true });
     voiceCall = null;
     clearTimeout(c.connectTimer);
     clearTimeout(c.commitTimer);
@@ -7019,9 +7037,9 @@
       // 字幕（只有韩语角色）：韩语按播放进度逐字出现
       const sub = c.isKorean ? addCallSub() : null;
       const chars = Array.from(s.text);
-      const typer = sub && setInterval(() => {
+      const typer = sub && setInterval(() => updateCallSub(() => {
         sub.firstChild.textContent = chars.slice(0, Math.ceil(chars.length * Math.min(1, (Date.now() - p.startAt) / p.dur))).join('');
-      }, 50);
+      }), 50);
       const finish = () => {
         if (c.playing === p) c.playing = null;
         setCallWave('friend', false);
@@ -7049,28 +7067,60 @@
     });
   }
 
-  // 字幕最多显示 2 句，第 3 句出现时最旧的淡出
+  // 字幕悬浮窗：保留对方这通电话说过的所有话；用户没往上翻时自动跟到最新
+  function updateCallSub(change) {
+    const list = document.getElementById('vc-sub-list');
+    const atBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 30;
+    change();
+    if (atBottom) list.scrollTop = list.scrollHeight;
+  }
+
   function addCallSub() {
-    const box = document.getElementById('vc-sub');
     const el = document.createElement('div');
     el.className = 'vc-sub-item';
     el.innerHTML = '<div></div><div></div>';
-    box.appendChild(el);
-    const shown = [...box.children].filter(x => !x.classList.contains('out'));
-    if (shown.length > 2) {
-      shown[0].classList.add('out');
-      setTimeout(() => shown[0].remove(), 300);
-    }
+    updateCallSub(() => document.getElementById('vc-sub-list').appendChild(el));
     return el;
+  }
+
+  // 位置和大小在本次打开页面期间一直保留；默认在对方卡片里头像下方
+  let callSubRect = null;
+  function placeCallSub() {
+    const pg = document.getElementById('page-voice-call');
+    const W = pg.clientWidth, H = pg.clientHeight;
+    const r = callSubRect = callSubRect || { x: 12, y: H - 220, w: W - 24, h: 130 };
+    r.w = Math.min(Math.max(r.w, 140), W);
+    r.h = Math.min(Math.max(r.h, 80), H);
+    r.x = Math.min(Math.max(r.x, 0), W - r.w);
+    r.y = Math.min(Math.max(r.y, 0), H - r.h);
+    Object.assign(document.getElementById('vc-sub').style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+  }
+
+  // 按住顶部条拖动；按住右下角调大小；中间的字幕区正常滚动
+  function startCallSubDrag(e) {
+    const resize = e.target.classList.contains('vc-sub-resize');
+    if (!resize && !e.target.classList.contains('vc-sub-bar')) return;
+    e.preventDefault();
+    const el = e.currentTarget, r = callSubRect, o = { ...r }, sx = e.clientX, sy = e.clientY;
+    const W = document.getElementById('page-voice-call').clientWidth;
+    el.setPointerCapture(e.pointerId);
+    el.onpointermove = ev => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (resize) { r.w = Math.min(o.w + dx, W - o.x); r.h = o.h + dy; } else { r.x = o.x + dx; r.y = o.y + dy; }
+      placeCallSub();
+    };
+    el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; };
   }
 
   // 这句播完后才转圈，再出中文译文：转圈时长按句子长短，约 0.4–1.2 秒，带随机
   function showCallSubZh(c, s, sub) {
-    sub.firstChild.textContent = s.text;
     const ms = Math.round(Math.min(1200, Math.max(400, (300 + Array.from(s.text).length * 45) * randBetween(0.8, 1.2))));
-    sub.lastChild.innerHTML = '<span class="vc-spin"></span>';
+    updateCallSub(() => {
+      sub.firstChild.textContent = s.text;
+      sub.lastChild.innerHTML = '<span class="vc-spin"></span>';
+    });
     setTimeout(() => {
-      sub.lastChild.textContent = s.zh;
+      updateCallSub(() => { sub.lastChild.textContent = s.zh; });
       if (voiceCall === c) callLog(c, s.zh ? `第${s.n}句 译文出现（转圈 ${fmtSec(ms)}）` : `第${s.n}句 没有译文`);
     }, ms);
   }
@@ -7172,6 +7222,7 @@
         if (final) callLog(c, `你开口：「${text}」→ 附和，不打断`);
         return;
       }
+      if (!final) c.partial = text;
       if (!c.userSpeaking) {
         c.userSpeaking = true;
         c.silenceCount = 0;
@@ -7188,6 +7239,7 @@
     }
     if (!final || !c.userSpeaking) return;
     c.userSpeaking = false;
+    c.partial = '';
     c.lastVoiceAt = Date.now() - CALL_VAD_MS;
     if (clean) {
       c.buffer.push(text);
@@ -7651,9 +7703,11 @@
     const mmss = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     if (!lines.length) return indent + '（还没有人说话）';
     return lines.map(l => `${indent}[${mmss(l.t)}]` + (l.who === 'sys'
-      ? `[系统提示] ${partnerLabel}已经有 ${l.silent} 秒没说话了` + (l.noise == null ? '' : l.noise ? '，能听到那边有些动静' : '，那边完全没有声音')
+      ? `[系统提示] ` + (l.unanswered ? `${partnerLabel}说完这句后，你还没来得及开口，电话就挂断了`
+        : `${partnerLabel}已经有 ${l.silent} 秒没说话了` + (l.noise == null ? '' : l.noise ? '，能听到那边有些动静' : '，那边完全没有声音'))
       : `[${l.who === 'me' ? partnerLabel : '你'}] ${l.text}`
-        + (l.cut ? (live ? `（说到这句时被${partnerLabel}打断了，后面的话没说出口）` : '（说到一半被打断）') : ''))).join('\n');
+        + (l.cut === 'hangup' ? '（话没说完电话就挂断了）'
+          : l.cut ? (live ? `（说到这句时被${partnerLabel}打断了，后面的话没说出口）` : '（说到一半被打断）') : ''))).join('\n');
   }
 
   // 记忆条数：通话里的每句话各算 1 条；超出范围时只保留这通电话后面的句子
@@ -7683,7 +7737,7 @@
     if (msg.type === 'call') {
       if (msg.canceled) return `[${ts}][系统提示] ${partnerLabel}给你打了语音通话，但在你接起来之前就挂断了`;
       const lines = msg.lines || [];
-      return `[${formatPromptTime(msg.startAt || msg.time)}][系统提示] 你和${partnerLabel}进行了语音通话（时长 ${formatCallDuration(msg.duration)}）`
+      return `[${formatPromptTime(msg.startAt || msg.time)}][系统提示] ${partnerLabel}给你打了语音通话，你接了起来（时长 ${formatCallDuration(msg.duration)}）`
         + (lines.length ? '，以下是通话原话：\n' + (msg.cutHead ? '  （更早的通话内容超出记忆范围）\n' : '') + formatCallLines(lines, partnerLabel, '  ') : '')
         + `\n[${ts}][系统提示] 通话结束（${msg.endedBy === 'friend' ? '你挂断了电话' : partnerLabel + '挂断了电话'}）`;
     }
@@ -7986,7 +8040,9 @@
       const lastMsg = room.messages[room.messages.length - 1];
       const lastWho = (lastMsg.sender === 'me') ? partnerLabel : '你';
       const elapsed = formatTimeElapsed(now - lastMsg.time);
-      rhythmLine = `距离上一条消息已过去 ${elapsed}，上一条消息由${lastWho}发送。`;
+      rhythmLine = lastMsg.type === 'call' // 通话记录是系统事件，不算谁发的消息
+        ? `距离上一条记录（你们的语音通话）已过去 ${elapsed}。`
+        : `距离上一条消息已过去 ${elapsed}，上一条消息由${lastWho}发送。`;
     }
     const recentOtherCounts = getRecentOtherTurnCounts(room, 4);
     const replyGuidance = buildReplyCountGuidance(recentOtherCounts, partnerLabel);
@@ -8343,7 +8399,7 @@
     const msgs = (room && room.messages) ? room.messages : [];
     let i = msgs.length - 1;
     const unreadMe = [];
-    while (i >= 0 && msgs[i].sender === 'me' && !msgs[i].readNoReplyAt && unreadMe.length < 10) {
+    while (i >= 0 && msgs[i].sender === 'me' && msgs[i].type !== 'call' && !msgs[i].readNoReplyAt && unreadMe.length < 10) {
       unreadMe.unshift(msgs[i]);
       i--;
     }
