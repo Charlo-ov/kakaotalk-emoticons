@@ -6836,7 +6836,17 @@
   function endVoiceCall(by) {
     const c = voiceCall;
     if (!c) return;
+    const cutLine = c.playing && c.playing.s.line;
     if (c.turn) stopCallTurn(c, by === 'me' ? '你挂断了电话' : '通话结束');
+    if (cutLine && cutLine.cut) cutLine.cut = 'hangup'; // 对方说到一半被挂断
+    // 你最后说的话（还没判定说完的、正在识别的半句）也算说出口了，补进原话
+    const rest = c.buffer.join('') + (c.partial || '');
+    if (c.live && rest) {
+      c.lines.push({ t: c.buffer.length ? c.utterAt || 0 : callSecNow(c), who: 'me', text: rest, ...(c.partial ? { cut: 'hangup' } : {}) });
+      callLog(c, `挂断前你说的话补进原话：「${rest}」`);
+    }
+    const last = c.lines.filter(l => l.who !== 'sys').pop();
+    if (by === 'me' && last && last.who === 'me' && !last.cut) c.lines.push({ t: callSecNow(c), who: 'sys', unanswered: true });
     voiceCall = null;
     clearTimeout(c.connectTimer);
     clearTimeout(c.commitTimer);
@@ -7172,6 +7182,7 @@
         if (final) callLog(c, `你开口：「${text}」→ 附和，不打断`);
         return;
       }
+      if (!final) c.partial = text;
       if (!c.userSpeaking) {
         c.userSpeaking = true;
         c.silenceCount = 0;
@@ -7188,6 +7199,7 @@
     }
     if (!final || !c.userSpeaking) return;
     c.userSpeaking = false;
+    c.partial = '';
     c.lastVoiceAt = Date.now() - CALL_VAD_MS;
     if (clean) {
       c.buffer.push(text);
@@ -7651,9 +7663,11 @@
     const mmss = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     if (!lines.length) return indent + '（还没有人说话）';
     return lines.map(l => `${indent}[${mmss(l.t)}]` + (l.who === 'sys'
-      ? `[系统提示] ${partnerLabel}已经有 ${l.silent} 秒没说话了` + (l.noise == null ? '' : l.noise ? '，能听到那边有些动静' : '，那边完全没有声音')
+      ? `[系统提示] ` + (l.unanswered ? `${partnerLabel}说完这句后，你还没来得及开口，电话就挂断了`
+        : `${partnerLabel}已经有 ${l.silent} 秒没说话了` + (l.noise == null ? '' : l.noise ? '，能听到那边有些动静' : '，那边完全没有声音'))
       : `[${l.who === 'me' ? partnerLabel : '你'}] ${l.text}`
-        + (l.cut ? (live ? `（说到这句时被${partnerLabel}打断了，后面的话没说出口）` : '（说到一半被打断）') : ''))).join('\n');
+        + (l.cut === 'hangup' ? '（话没说完电话就挂断了）'
+          : l.cut ? (live ? `（说到这句时被${partnerLabel}打断了，后面的话没说出口）` : '（说到一半被打断）') : ''))).join('\n');
   }
 
   // 记忆条数：通话里的每句话各算 1 条；超出范围时只保留这通电话后面的句子
